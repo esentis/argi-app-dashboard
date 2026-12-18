@@ -23,6 +23,15 @@
   <a href="#security">Security</a>
 </p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png" />
+    <img src="docs/screenshots/overview-light.png" alt="The Overview page: downloads, revenue, rating and review totals, daily charts per store, and a table of apps (demo data)" width="900" />
+  </picture>
+  <br />
+  <sub>The Overview page, with demo data.</sub>
+</p>
+
 A self-hosted dashboard for your mobile apps. Every app, both stores, one page:
 
 | Feature | What you see |
