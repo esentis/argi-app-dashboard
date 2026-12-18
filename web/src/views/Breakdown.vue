@@ -113,7 +113,7 @@ const appName = (id) => data.value?.apps.find((a) => a.id === id)?.name || id;
     <!-- Downloads / revenue -->
     <template v-if="metricKey === 'downloads' || metricKey === 'revenue'">
       <div class="grid tiles">
-        <div class="card tile hero">
+        <div class="card tile">
           <div class="label">{{ meta.title }}</div>
           <div class="value">{{ fmt(head.total) }}</div>
           <div class="foot"><Delta :cur="head.total" :prev="sumStores(t.previous[metricKey])" /><span>{{ range }}</span></div>
