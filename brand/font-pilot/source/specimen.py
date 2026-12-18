@@ -17,5 +17,5 @@ d.text((40,1290),'€1,284.50  +12.4%  3.4M',font=ImageFont.truetype(F,120),fill
 d.text((40,1410),'0123456789 €$£%#&@?!()*+−–/',font=ImageFont.truetype(F,80),fill=ink,anchor='ls')
 d.text((40,1500),'downloads: 12,480 (+8%) – revenue €3.2K – rating 4.67',font=ImageFont.truetype(F,44),fill=ink,anchor='ls')
 d.text((40,1640),'ABCDEFGHIJKLMNOPQRSTUVWXYZ',font=ImageFont.truetype(F,96),fill=ink,anchor='ls')
-d.text((40,1770),'App Store · Google Play — Revenue Today',font=ImageFont.truetype(F,96),fill=ink,anchor='ls')
+d.text((40,1770),'App Store · Google Play · Revenue Today',font=ImageFont.truetype(F,96),fill=ink,anchor='ls')
 img.save(OUT)

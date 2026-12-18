@@ -27,11 +27,11 @@ A self-hosted dashboard for your mobile apps. Every app, both stores, one page:
 
 | Feature | What you see |
 |---|---|
-| 📈 **Downloads** | Per day and per store (first-time installs) |
-| 💶 **Revenue** | After store fees, converted to one currency |
-| ⭐ **Ratings and reviews** | From both stores, in one list |
-| 🩺 **Android vitals** | Crash and ANR rates against Google Play's bad-behaviour thresholds |
-| 🚀 **Releases** | What's live, what's in review, what's in testing |
+| **Downloads** | Per day and per store (first-time installs) |
+| **Revenue** | After store fees, converted to one currency |
+| **Ratings and reviews** | From both stores, in one list |
+| **Android vitals** | Crash and ANR rates against Google Play's bad-behaviour thresholds |
+| **Releases** | What's live, what's in review, what's in testing |
 
 It runs on your own machine (or server), keeps its data in a local SQLite file and syncs from the stores once a day. **There's no account to create and no third-party service holds your data.**
 
