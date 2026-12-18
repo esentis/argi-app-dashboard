@@ -1,14 +1,39 @@
-# App Dashboard
+<p align="center">
+  <img src="web/public/argi-wordmark.svg" width="160" alt="argi" />
+</p>
 
-A self-hosted dashboard for your mobile apps. It shows the App Store and Google Play side by side, for every app, on one page:
+<h1 align="center">Argi</h1>
 
-- **Downloads** per day, per store (first-time installs)
-- **Revenue** after store fees, converted to one currency
-- **Ratings** and **reviews** from both stores
-- **Android crash and ANR rates** compared with Google Play's bad-behaviour thresholds
-- **Release status**: what's live, what's in review, what's in testing
+<p align="center">
+  <b>Your App Store and Google Play numbers, side by side, on your own machine.</b>
+</p>
 
-It runs on your own machine (or server), keeps its data in a local SQLite file and syncs from the stores once a day. There's no account to create and no third-party service holds your data.
+<p align="center">
+  <a href="https://nodejs.org"><img src="https://img.shields.io/badge/node-%E2%89%A5%2022.13-1d222b?logo=nodedotjs&logoColor=white" alt="Node 22.13 or newer" /></a>
+  <img src="https://img.shields.io/badge/self--hosted-SQLite-1d222b?logo=sqlite&logoColor=white" alt="Self-hosted, SQLite" />
+  <a href="docker-compose.yml"><img src="https://img.shields.io/badge/docker-ready-1d222b?logo=docker&logoColor=white" alt="Docker ready" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-21aad1" alt="MIT license" /></a>
+</p>
+
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="docs/SETUP.md">Setup guide</a> ·
+  <a href="#opening-it-from-your-other-computers">Other computers</a> ·
+  <a href="#running-it-on-a-server">Hosting</a> ·
+  <a href="#security">Security</a>
+</p>
+
+A self-hosted dashboard for your mobile apps. Every app, both stores, one page:
+
+| Feature | What you see |
+|---|---|
+| 📈 **Downloads** | Per day and per store (first-time installs) |
+| 💶 **Revenue** | After store fees, converted to one currency |
+| ⭐ **Ratings and reviews** | From both stores, in one list |
+| 🩺 **Android vitals** | Crash and ANR rates against Google Play's bad-behaviour thresholds |
+| 🚀 **Releases** | What's live, what's in review, what's in testing |
+
+It runs on your own machine (or server), keeps its data in a local SQLite file and syncs from the stores once a day. **There's no account to create and no third-party service holds your data.**
 
 Anyone can run their own copy: the name, logo, accent colour and currency are set in the dashboard itself.
 
@@ -23,7 +48,7 @@ You can connect only one of the stores if you like.
 ## Quick start
 
 ```bash
-git clone <this repo> app-dashboard
+git clone https://github.com/esentis/app-dashboard.git
 cd app-dashboard
 npm install       # also builds the web page
 npm start         # then open http://127.0.0.1:4310
@@ -59,6 +84,9 @@ On a machine with no browser, `npm run setup` asks the same questions in the ter
 
 The setup screens write `config.json`; you can also edit it by hand (restart afterwards). Look at `config.example.json` for every option. `CONFIG_FILE`, `CREDENTIALS_DIR` and `DATA_DIR` move the config file, key folder and database elsewhere.
 
+<details>
+<summary><b>All <code>config.json</code> keys</b></summary>
+
 | Key | Meaning |
 |---|---|
 | `brand.name`, `brand.logoUrl`, `brand.accentColor` | Title, logo (any image URL) and button colour |
@@ -76,7 +104,10 @@ The setup screens write `config.json`; you can also edit it by hand (restart aft
 | `google.feeRate` | Google's fee taken off sales (`0.15` = 15%, the small-business rate) |
 | `apps[]` | `{ id, name, appleId, androidPackage }`. An app can have one or both store IDs, and a store app belongs to one entry only. Up to 500 apps |
 
-Environment variables, which win over `config.json`:
+</details>
+
+<details>
+<summary><b>Environment variables</b>, which win over <code>config.json</code></summary>
 
 | Variable | Meaning |
 |---|---|
@@ -85,6 +116,8 @@ Environment variables, which win over `config.json`:
 | `PUBLIC_URL` | Same as `server.publicUrl` |
 | `TRUSTED_PROXY` | Address of your reverse proxy as the dashboard sees it (several: comma-separated). Only needed when the proxy is not on the same machine; see [Security](#security) |
 | `SETUP_OPEN` | `1` lets every visitor change settings while no password is set. Only for Docker with the port published on `127.0.0.1`, which is how `docker-compose.yml` ships |
+
+</details>
 
 ## How the numbers are made
 
@@ -162,6 +195,9 @@ Settings, keys and the database are kept in the `data/` folder next to `docker-c
 
 ## Troubleshooting
 
+<details>
+<summary><b>Common errors and fixes</b></summary>
+
 | Problem | Fix |
 |---|---|
 | `Apple API 401` | Check the issuer ID and key ID. The key must not be revoked |
@@ -176,3 +212,9 @@ Settings, keys and the database are kept in the `data/` folder next to `docker-c
 | "Too many wrong passwords" | Ten wrong tries lock an address out for 15 minutes. Wait, or restart the dashboard. If it happens to everyone at once, set `TRUSTED_PROXY` |
 | Settings and the Sync buttons are greyed out or refused | Without a password only the computer running the dashboard can change things. Set a password to manage it from elsewhere |
 | "… are both linked to …" when saving apps | One store app is on two rows. Untick one of the rows, or clear the Google Play field on one of them |
+
+</details>
+
+## License
+
+[MIT](LICENSE). Use it, change it, run it for your team.

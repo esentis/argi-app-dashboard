@@ -2,6 +2,7 @@
   "name": "app-dashboard",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "Self-hosted dashboard for App Store and Google Play stats: downloads, revenue, ratings, reviews, crashes and releases.",
   "type": "module",
   "engines": {
