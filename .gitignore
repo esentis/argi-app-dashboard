@@ -7,3 +7,4 @@ credentials/*
 .env
 .DS_Store
 ._*
+concepts/

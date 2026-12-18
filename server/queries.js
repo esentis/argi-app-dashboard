@@ -111,7 +111,8 @@ export function appDetail(db, cfg, appId, days) {
   return { app, range: { start, end, days }, dates, metrics, reviews };
 }
 
-export function recentReviews(db, limit = 50) {
+export function recentReviews(db, limit = 50, since = null) {
+  if (since) return db.raw.prepare('SELECT * FROM reviews WHERE created_at >= ? ORDER BY created_at DESC LIMIT ?').all(`${since}T00:00:00Z`, limit);
   return db.raw.prepare('SELECT * FROM reviews ORDER BY created_at DESC LIMIT ?').all(limit);
 }
 

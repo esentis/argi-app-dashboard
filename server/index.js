@@ -7,12 +7,13 @@ import { ROOT } from './config.js';
 import { createContext } from './context.js';
 import { oauthExchangeCode, oauthStartUrl } from './google.js';
 import { appDetail, overview, recentReviews, syncRuns } from './queries.js';
+import { canEdit, handleSetup } from './setup.js';
 import { runSync, syncInProgress } from './sync.js';
 
 function startServer(ctx) {
-  const { cfg, db } = ctx;
+  const { db } = ctx;
   const dist = path.join(ROOT, 'web', 'dist');
-  const redirectUri = () => `${cfg.server.publicUrl || `http://127.0.0.1:${cfg.server.port}`}/oauth/google/callback`;
+  const redirectUri = () => `${ctx.cfg.server.publicUrl || `http://127.0.0.1:${ctx.cfg.server.port}`}/oauth/google/callback`;
 
   const json = (res, status, body) => {
     res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
@@ -20,11 +21,12 @@ function startServer(ctx) {
   };
 
   const authorized = (req) => {
-    if (!cfg.server.password) return true;
+    const { password } = ctx.cfg.server;
+    if (!password) return true;
     const [, b64] = (req.headers.authorization || '').split(' ');
     const pass = Buffer.from(b64 || '', 'base64').toString().split(':').slice(1).join(':');
     const a = Buffer.from(pass);
-    const b = Buffer.from(cfg.server.password);
+    const b = Buffer.from(password);
     return a.length === b.length && crypto.timingSafeEqual(a, b);
   };
 
@@ -37,12 +39,15 @@ function startServer(ctx) {
       const url = new URL(req.url, 'http://local');
       const days = Math.min(Math.max(Number(url.searchParams.get('days')) || 30, 7), 365);
       const p = url.pathname;
+      const { cfg } = ctx;
+      if (await handleSetup(ctx, req, res, p, json)) return;
 
       if (p === '/api/config') {
         return json(res, 200, {
           brand: cfg.brand,
           currency: cfg.currency,
           apple: Boolean(cfg.apple),
+          apps: cfg.apps.length,
           google: cfg.google ? { configured: true, connected: Boolean(ctx.getGoogle()), mode: cfg.google.serviceAccountKeyFile ? 'serviceAccount' : 'oauth' } : null,
           googleFeeRate: cfg.google?.feeRate ?? null,
           syncing: syncInProgress(),
@@ -53,7 +58,10 @@ function startServer(ctx) {
         const detail = appDetail(db, cfg, decodeURIComponent(p.slice('/api/apps/'.length)), days);
         return detail ? json(res, 200, detail) : json(res, 404, { error: 'unknown app' });
       }
-      if (p === '/api/reviews') return json(res, 200, recentReviews(db, 100));
+      if (p === '/api/reviews') {
+        const since = url.searchParams.get('since');
+        return json(res, 200, /^\d{4}-\d{2}-\d{2}$/.test(since || '') ? recentReviews(db, 1000, since) : recentReviews(db, 100));
+      }
       if (p === '/api/sync' && req.method === 'POST') {
         runSync(ctx, { full: url.searchParams.get('full') === '1' }).catch((e) => console.error(e));
         return json(res, 202, { started: true });
@@ -62,9 +70,12 @@ function startServer(ctx) {
 
       // Google sign-in (OAuth mode).
       if (p === '/auth/google') {
-        if (!ctx.oauthClient) return json(res, 400, { error: 'google.oauthClientFile is not set in config' });
+        if (!ctx.oauthClient) return json(res, 400, { error: 'Upload the Google OAuth client file in Settings first' });
+        if (!canEdit(ctx, req)) return json(res, 403, { error: 'Connect Google from the machine running the dashboard, or set a password first' });
         const state = crypto.randomBytes(16).toString('hex');
+        const back = url.searchParams.get('return') || '/';
         db.set('google.oauthState', state);
+        db.set('google.oauthReturn', back.startsWith('/') && !back.startsWith('//') ? back : '/');
         res.writeHead(302, { Location: oauthStartUrl(ctx.oauthClient, redirectUri(), state) });
         return res.end();
       }
@@ -76,10 +87,12 @@ function startServer(ctx) {
         db.set('google.oauthState', null);
         ctx.resetGoogle();
         runSync(ctx).catch((e) => console.error(e));
-        res.writeHead(302, { Location: '/?connected=google' });
+        const back = db.get('google.oauthReturn') || '/';
+        res.writeHead(302, { Location: back.includes('#') ? back.replace('#', '?connected=google#') : `${back}?connected=google` });
         return res.end();
       }
       if (p === '/api/google/disconnect' && req.method === 'POST') {
+        if (!canEdit(ctx, req)) return json(res, 403, { error: 'not allowed' });
         db.set('google.refreshToken', null);
         ctx.resetGoogle();
         return json(res, 200, { ok: true });
@@ -89,7 +102,7 @@ function startServer(ctx) {
       // Built frontend (npm run build), with single-page-app fallback.
       if (!fs.existsSync(dist)) {
         res.writeHead(200, { 'Content-Type': 'text/plain' });
-        return res.end('Frontend not built yet. Run "npm run build", or use "npm run dev" while developing.');
+        return res.end('The web page is not built yet. Run "npm run build" (npm install does this for you), or "npm run dev" while developing.');
       }
       let file = path.join(dist, path.normalize(p).replace(/^(\.\.[/\\])+/, ''));
       if (!file.startsWith(dist) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(dist, 'index.html');
@@ -102,27 +115,33 @@ function startServer(ctx) {
     }
   });
 
-  server.listen(cfg.server.port, cfg.server.host, () => {
-    console.log(`Dashboard running at http://${cfg.server.host}:${cfg.server.port}`);
+  const { port, host } = ctx.cfg.server;
+  server.listen(port, host, () => {
+    const shown = host === '0.0.0.0' ? 'localhost' : host;
+    console.log(`\n  Dashboard running at http://${shown}:${port}\n`);
+    if (!ctx.cfg.apps.length) console.log('  Open it in your browser to connect your stores.\n');
   });
 }
 
 function startScheduler(ctx) {
-  const { cfg, db } = ctx;
-  const [hh, mm] = cfg.sync.dailyAt.split(':').map(Number);
+  const { db } = ctx;
   const tick = () => {
+    const [hh, mm] = ctx.cfg.sync.dailyAt.split(':').map(Number);
+    if (!ctx.cfg.apps.length) return;
     const now = new Date();
     const today = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
     const due = now.getHours() * 60 + now.getMinutes() >= hh * 60 + mm;
     if (due && db.get('sync.lastScheduledDay') !== today) {
       db.set('sync.lastScheduledDay', today);
+      const last = syncRuns(db, 1)[0];
+      if (last && Date.now() - Date.parse(last.started_at) < 6 * 3600_000) return; // just synced
       runSync(ctx).catch((e) => console.error(e));
     }
   };
   setInterval(tick, 60_000);
   const last = syncRuns(db, 1)[0];
   const stale = !last || Date.now() - Date.parse(last.started_at) > 6 * 3600_000;
-  if (cfg.sync.onStart && stale) runSync(ctx).catch((e) => console.error(e));
+  if (ctx.cfg.sync.onStart && ctx.cfg.apps.length && stale) runSync(ctx).catch((e) => console.error(e));
 }
 
 const ctx = createContext();

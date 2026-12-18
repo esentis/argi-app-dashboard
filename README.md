@@ -10,7 +10,7 @@ A self-hosted dashboard for your mobile apps. It shows the App Store and Google 
 
 It runs on your own machine (or server), keeps its data in a local SQLite file and syncs from the stores once a day. There's no account to create and no third-party service holds your data.
 
-Brand name, logo, accent colour and currency are set in `config.json`, so anyone can run their own copy.
+Anyone can run their own copy: the name, logo, accent colour and currency are set in the dashboard itself.
 
 ## What you need
 
@@ -25,17 +25,22 @@ You can connect only one of the stores if you like.
 ```bash
 git clone <this repo> app-dashboard
 cd app-dashboard
-npm install
-npm run setup     # asks for your keys, finds your apps, writes config.json
-npm run build     # builds the web page
-npm start         # open http://127.0.0.1:4310
+npm install       # also builds the web page
+npm start         # then open http://127.0.0.1:4310
 ```
 
-`npm run setup` explains each value it asks for. The full click-by-click guide for getting the keys is in **[docs/SETUP.md](docs/SETUP.md)**, which takes about 15 minutes.
+The first time, the dashboard opens on a short setup:
 
-If you sign in to Google with OAuth (the default), click **Connect Google** in the dashboard once after starting it.
+1. **Name**: your dashboard's name, currency and colour.
+2. **App Store**: choose the `.p8` key file and paste three values. The dashboard checks them with Apple right away.
+3. **Google Play**: choose the OAuth client file, paste the reports bucket and click **Sign in with Google**.
+4. **Apps**: your apps from both stores, with the iPhone and Android versions of each game already paired. Untick any you don't want.
 
-The first sync starts by itself and reads up to 120 days of history. It takes about a minute.
+Each step has a "Where do I get these?" guide; **[docs/SETUP.md](docs/SETUP.md)** has the same steps with more detail (about 15 minutes in all). Skip a store you don't use.
+
+The first sync then starts by itself and reads up to 120 days of history. It takes about a minute. Everything can be changed later under **Settings**.
+
+On a machine with no browser, `npm run setup` asks the same questions in the terminal.
 
 ## Everyday use
 
@@ -44,14 +49,14 @@ The first sync starts by itself and reads up to 120 days of history. It takes ab
 | `npm start` | Runs the dashboard and syncs once a day at `sync.dailyAt` |
 | `npm run sync` | Syncs now from the command line |
 | `npm run sync -- --full` | Re-reads all history (use after changing apps or currency) |
-| `npm run setup` | Changes settings; your current answers are the defaults |
+| `npm run setup` | The setup questions in the terminal, for machines without a browser |
 | `npm run dev` | Development mode with hot reload (frontend on :5173) |
 
-**Settings** in the dashboard also has a **Sync now** button and the log of recent syncs.
+**Settings** in the dashboard changes connections, apps, name and currency, and has a **Sync now** button and the log of recent syncs. Only the computer running the dashboard can change settings, unless a password is set.
 
 ## Configuration
 
-Everything lives in `config.json`. Look at `config.example.json` for every option.
+The setup screens write `config.json`; you can also edit it by hand (restart afterwards). Look at `config.example.json` for every option. `CONFIG_FILE`, `CREDENTIALS_DIR` and `DATA_DIR` move the config file, key folder and database elsewhere.
 
 | Key | Meaning |
 |---|---|
@@ -96,11 +101,10 @@ Things to know:
 ### Docker
 
 ```bash
-npm run setup                 # creates config.json and credentials/ (needs Node once)
-docker compose up -d --build  # http://localhost:4310
+docker compose up -d --build  # then open http://localhost:4310 and follow the setup
 ```
 
-`config.json`, `credentials/` and `data/` are mounted from the project folder. Docker runs the server on `0.0.0.0`, so set `DASHBOARD_PASSWORD` if other machines can reach it.
+Settings, keys and the database are kept in the `data/` folder next to `docker-compose.yml`. As shipped it only answers on this computer; to open it to others, follow the comment in `docker-compose.yml` and set `DASHBOARD_PASSWORD`.
 
 ## Security
 

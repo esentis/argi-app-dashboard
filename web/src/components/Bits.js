@@ -1,6 +1,6 @@
 // Small presentational pieces written as render functions.
 import { h } from 'vue';
-import { delta, fmtPct, VITALS_LIMITS } from '../lib.js';
+import { delta, fmtPct, STORES, VITALS_LIMITS } from '../lib.js';
 
 /** Signed change vs the previous period, coloured by whether up is good. */
 export const Delta = (props) => {
@@ -59,3 +59,20 @@ export const Sparkline = (props) => {
   ]);
 };
 Sparkline.props = ['values'];
+
+// Store marks in the store's series colour (style.css), so they also key the charts.
+const STORE_PATHS = {
+  apple: [h('path', { d: 'M16.37 12.62c-.02-2.33 1.9-3.45 1.99-3.5-1.08-1.59-2.77-1.8-3.37-1.83-1.43-.15-2.8.85-3.53.85-.73 0-1.85-.83-3.04-.8-1.56.02-3 .91-3.81 2.31-1.62 2.82-.41 7 1.17 9.29.77 1.12 1.69 2.38 2.9 2.33 1.16-.05 1.6-.75 3.01-.75 1.4 0 1.8.75 3.03.73 1.25-.02 2.04-1.14 2.81-2.26.88-1.3 1.25-2.55 1.27-2.62-.03-.01-2.43-.93-2.43-3.75zM14.07 5.78c.64-.78 1.07-1.85.95-2.93-.92.04-2.03.61-2.69 1.38-.59.68-1.11 1.78-.97 2.83 1.03.08 2.07-.52 2.71-1.28z' })],
+  google: [
+    h('path', { d: 'M1.5 19.5a10.5 10.5 0 0 1 21 0zM7.6 13.4a1.35 1.35 0 1 0 0 2.7 1.35 1.35 0 0 0 0-2.7zm8.8 0a1.35 1.35 0 1 0 0 2.7 1.35 1.35 0 0 0 0-2.7z', 'fill-rule': 'evenodd' }),
+    h('path', { d: 'M6.3 10.9 4.2 7.3M17.7 10.9l2.1-3.6', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round' }),
+  ],
+};
+/** App Store / Google Play mark. Pass decorative when the store's name is written next to it. */
+export const StoreIcon = (props) => h('svg', {
+  class: ['store-icon', props.store],
+  viewBox: '0 0 24 24',
+  fill: 'currentColor',
+  ...(props.decorative ? { 'aria-hidden': 'true' } : { role: 'img', 'aria-label': STORES[props.store]?.label }),
+}, [...(props.decorative ? [] : [h('title', STORES[props.store]?.label)]), ...(STORE_PATHS[props.store] || [])]);
+StoreIcon.props = { store: String, decorative: Boolean };

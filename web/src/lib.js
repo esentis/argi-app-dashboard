@@ -4,10 +4,23 @@ import { reactive } from 'vue';
 export const state = reactive({
   config: null,
   days: Number(localStorage.getItem('days')) || 30,
-  dark: matchMedia('(prefers-color-scheme: dark)').matches,
+  theme: localStorage.getItem('theme') || 'system', // 'system' | 'light' | 'dark'
+  dark: false,
 });
 
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => { state.dark = e.matches; });
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+
+/** Picks the theme, remembers it in this browser and recolours the page (charts redraw on state.dark). */
+export function setTheme(theme = state.theme) {
+  state.theme = theme;
+  if (theme === 'system') localStorage.removeItem('theme');
+  else localStorage.setItem('theme', theme);
+  const dark = theme === 'dark' || (theme === 'system' && systemDark.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  state.dark = dark;
+}
+setTheme();
+systemDark.addEventListener('change', () => setTheme());
 
 export async function api(path, opts) {
   const res = await fetch(path, opts);
@@ -16,8 +29,8 @@ export async function api(path, opts) {
 }
 
 export const STORES = {
-  apple: { label: 'App Store', short: 'iOS' },
-  google: { label: 'Google Play', short: 'Android' },
+  apple: { label: 'App Store' },
+  google: { label: 'Google Play' },
 };
 
 /** Reads a CSS custom property so charts follow the light/dark tokens. */

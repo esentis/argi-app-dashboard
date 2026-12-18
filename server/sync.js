@@ -237,7 +237,11 @@ async function syncGoogle({ cfg, db, google }, fx, from, full, say) {
       say('error', 'google', `${a.name} reviews: ${e.message}`);
     }
     try {
-      const tracks = await google.tracks(pkg);
+      const { tracks, icon } = await google.tracks(pkg);
+      // The App Store icon wins; the Play icon covers apps not (yet) live on the App Store.
+      if (icon) {
+        db.raw.prepare('INSERT INTO app_info (app_id, icon_url) VALUES (?, ?) ON CONFLICT(app_id) DO UPDATE SET icon_url = COALESCE(app_info.icon_url, excluded.icon_url)').run(a.id, icon);
+      }
       db.raw.prepare("DELETE FROM releases WHERE app_id = ? AND store = 'google'").run(a.id);
       for (const t of tracks) saveRelease(db, a.id, 'google', t.track, t);
       parts.push(`${tracks.length} tracks`);

@@ -114,6 +114,11 @@ if (cfg.google) {
 cfg.apps = apps.length ? apps : old.apps || [];
 
 fs.writeFileSync(CONFIG_FILE, `${JSON.stringify(cfg, null, 2)}\n`);
-console.log(`\nSaved ${path.relative(ROOT, CONFIG_FILE)} with ${cfg.apps.length} apps.`);
-console.log('Next: npm start, then open the address it prints.\n');
+const shown = CONFIG_FILE.startsWith(ROOT) ? path.relative(ROOT, CONFIG_FILE) : CONFIG_FILE;
+console.log(`\n✓ Saved ${shown} with ${cfg.apps.length} apps.`);
+console.log('\nNext:');
+console.log('  npm run build   # once, builds the web page');
+console.log('  npm start       # then open http://127.0.0.1:' + (cfg.server?.port || 4310));
+if (cfg.google?.oauthClientFile) console.log('  and click "Connect Google" in the dashboard.');
+console.log('');
 rl.close();

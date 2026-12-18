@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
-import { Stars } from '../components/Bits.js';
+import { Stars, StoreIcon } from '../components/Bits.js';
 import { api, reviewMeta, fmtDate, STORES } from '../lib.js';
 
 const reviews = ref([]);
@@ -46,7 +46,7 @@ const shown = computed(() => reviews.value.filter((r) => (!appFilter.value || r.
       <div v-for="r in shown" :key="r.store + r.id" class="review">
         <div class="review-head">
           <Stars :n="r.rating" />
-          <span class="row"><i class="key" :class="r.store"></i><strong>{{ name(r.app_id) }}</strong></span>
+          <span class="row"><StoreIcon :store="r.store" /><strong>{{ name(r.app_id) }}</strong></span>
           <span class="muted">{{ reviewMeta(r) }}</span>
         </div>
         <div v-if="r.title" class="title">{{ r.title }}</div>

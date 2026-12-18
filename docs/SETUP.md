@@ -1,6 +1,6 @@
 # Setup guide
 
-This guide gets you every value `npm run setup` asks for. Do the App Store part, the Google Play part, or both.
+This guide gets you every value the dashboard's setup screens ask for (the same help is built into them). Do the App Store part, the Google Play part, or both.
 
 ---
 
@@ -24,7 +24,7 @@ Open [Payments and Financial Reports](https://appstoreconnect.apple.com/itc/paym
 
 ### 3. App IDs
 
-You don't need to look these up: `npm run setup` lists your apps through the API and asks which ones to include. If you edit `config.json` by hand, the Apple ID is the number in an app's App Store URL (`apps.apple.com/app/id`**`1234567890`**).
+You don't need to look these up: the setup screens list your apps through the API and let you tick the ones to include. If you edit `config.json` by hand, the Apple ID is the number in an app's App Store URL (`apps.apple.com/app/id`**`1234567890`**).
 
 ---
 
@@ -50,7 +50,7 @@ The dashboard reads your Play data as you. There's no key file and no Play Conso
    - Otherwise **External**. Then, under **Audience**, click **Publish app**. If you leave it in "Testing", Google signs you out every 7 days. You don't need to submit the app for verification; you'll just see an "unverified app" notice when you sign in.
 4. Agree to the user data policy and click **Create**.
 5. Go to **Clients → Create client**. Application type **Desktop app**, name `App Dashboard`, then **Create**.
-6. Click **Download JSON** in the dialog and keep the `client_secret_….json` file. This is the "OAuth client JSON" setup asks for.
+6. Click **Download JSON** in the dialog and keep the `client_secret_….json` file. This is the "OAuth client file" setup asks for.
 7. After `npm start`, open the dashboard and click **Connect Google**. Sign in with an account that can see your apps in Play Console.
 
 > Hosting the dashboard on a server? Choose **Web application** instead of Desktop app. Add `https://YOUR-HOST/oauth/google/callback` as an authorised redirect URI, and set `server.publicUrl` in `config.json`.
@@ -73,13 +73,13 @@ In Play Console, open **Download reports → Statistics** and click **Copy Cloud
 
 ### 4. Package names
 
-Each app's package name is under its title in the Play Console app list (e.g. `com.example.mygame`). When an app is on both stores, setup suggests the iOS bundle ID; change it if your Android package name is different.
+Each app's package name is under its title in the Play Console app list (e.g. `com.example.mygame`). Once you've signed in to Google, setup lists your Play apps and pairs each with its iPhone version, so you only type a package name if you skip the sign-in.
 
 ---
 
 ## Branding
 
-Set these in `npm run setup`, or edit `config.json`:
+Set these in the first setup screen or under **Settings**, or edit `config.json`:
 
 ```json
 "brand": {

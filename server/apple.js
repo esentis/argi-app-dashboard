@@ -13,11 +13,12 @@ const UPDATE_TYPES = new Set(['7', '7F', '7T', 'F7']);
 const isIap = (t) => t.startsWith('IA') || t.startsWith('FI');
 
 export class AppleClient {
-  constructor({ issuerId, keyId, privateKeyFile, vendorNumber }) {
+  /** Pass privateKey (the .p8 text) or privateKeyFile (its path). */
+  constructor({ issuerId, keyId, privateKeyFile, privateKey, vendorNumber }) {
     this.issuerId = issuerId;
     this.keyId = keyId;
     this.vendorNumber = vendorNumber;
-    this.key = crypto.createPrivateKey(fs.readFileSync(privateKeyFile, 'utf8'));
+    this.key = crypto.createPrivateKey(privateKey || fs.readFileSync(privateKeyFile, 'utf8'));
     this.token = null;
     this.tokenExp = 0;
   }
