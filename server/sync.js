@@ -6,6 +6,7 @@ import { daysAgo, mapLimit, monthsSince, num, pick } from './util.js';
 
 let running = null;
 let queued = null;
+let queuedFull = false;
 
 export function syncInProgress() {
   return Boolean(running);
@@ -14,7 +15,13 @@ export function syncInProgress() {
 /** One sync at a time; a request made during a sync runs once more right after it. */
 export function runSync(ctx, opts = {}) {
   if (running) {
-    queued ||= running.catch(() => {}).then(() => { queued = null; return runSync(ctx, opts); });
+    queuedFull ||= Boolean(opts.full); // any caller asking for a full re-read gets one
+    queued ||= running.catch(() => {}).then(() => {
+      const full = queuedFull;
+      queued = null;
+      queuedFull = false;
+      return runSync(ctx, { ...opts, full });
+    });
     return queued;
   }
   running = doSync(ctx, opts).finally(() => { running = null; });
@@ -138,6 +145,7 @@ async function syncGoogle({ cfg, db, google }, fx, from, full, say) {
   const todo = months.filter((m) => recent.has(m) || !doneMonths.has(m));
 
   if (google.bucket) {
+    let allRead = true;
     for (const a of apps) {
       try {
         let days = 0;
@@ -168,6 +176,7 @@ async function syncGoogle({ cfg, db, google }, fx, from, full, say) {
         }
         say('info', 'google', `${a.name}: ${days} days of installs`);
       } catch (e) {
+        allRead = false;
         say('error', 'google', `${a.name} reports: ${e.message}`);
       }
     }
@@ -219,9 +228,12 @@ async function syncGoogle({ cfg, db, google }, fx, from, full, say) {
       }
       say('info', 'google', `sales: ${orders} orders read`);
     } catch (e) {
+      allRead = false;
       say('error', 'google', `sales report: ${e.message}`);
     }
-    db.set('google.doneMonths', [...new Set([...doneMonths, ...todo.filter((m) => !recent.has(m))])]);
+    // After any failure nothing is marked as read, so the next sync tries the older months again
+    // (a new service account can be refused for its first 24 hours).
+    if (allRead) db.set('google.doneMonths', [...new Set([...doneMonths, ...todo.filter((m) => !recent.has(m))])]);
   } else {
     say('warn', 'google', 'reportsBucket not set: installs, ratings and revenue skipped');
   }
@@ -237,7 +249,11 @@ async function syncGoogle({ cfg, db, google }, fx, from, full, say) {
       say('error', 'google', `${a.name} reviews: ${e.message}`);
     }
     try {
-      const tracks = await google.tracks(pkg);
+      const { tracks, icon } = await google.tracks(pkg);
+      // The App Store icon wins; the Play icon covers apps not (yet) live on the App Store.
+      if (icon) {
+        db.raw.prepare('INSERT INTO app_info (app_id, icon_url) VALUES (?, ?) ON CONFLICT(app_id) DO UPDATE SET icon_url = COALESCE(app_info.icon_url, excluded.icon_url)').run(a.id, icon);
+      }
       db.raw.prepare("DELETE FROM releases WHERE app_id = ? AND store = 'google'").run(a.id);
       for (const t of tracks) saveRelease(db, a.id, 'google', t.track, t);
       parts.push(`${tracks.length} tracks`);
@@ -267,13 +283,15 @@ async function syncGoogle({ cfg, db, google }, fx, from, full, say) {
 
 // ---------------------------------------------------------------------------------
 
-function saveReviews(db, store, appId, reviews) {
+export function saveReviews(db, store, appId, reviews) {
   const stmt = db.raw.prepare(`INSERT INTO reviews (store, id, app_id, rating, title, body, author, territory, version, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(store, id) DO UPDATE SET rating = excluded.rating, title = excluded.title, body = excluded.body, created_at = excluded.created_at`);
+    ON CONFLICT(store, id) DO UPDATE SET app_id = excluded.app_id, rating = excluded.rating, title = excluded.title, body = excluded.body, created_at = excluded.created_at`);
   db.tx(() => {
     for (const r of reviews) {
-      stmt.run(store, r.id, appId, r.rating, r.title, r.body, r.author, r.territory, r.version || '', r.createdAt);
+      // A rating outside 1-5 would break the star display; a huge one cannot even be read back.
+      const rating = Number.isInteger(r.rating) && r.rating >= 1 && r.rating <= 5 ? r.rating : null;
+      stmt.run(store, r.id, appId, rating, r.title, r.body, r.author, r.territory, r.version || '', r.createdAt);
     }
   });
 }
@@ -288,7 +306,9 @@ function saveRelease(db, appId, store, track, v) {
     .run(appId, store, track, v.version || '', v.state || '', new Date().toISOString());
 }
 
-function saveRating(db, appId, store, average, count) {
+export function saveRating(db, appId, store, average, count) {
+  if (!(average >= 0 && average <= 5)) average = null;
+  if (!Number.isSafeInteger(count) || count < 0) count = null;
   db.raw.prepare(`INSERT INTO ratings (app_id, store, average, count, updated_at) VALUES (?, ?, ?, ?, ?)
     ON CONFLICT(app_id, store) DO UPDATE SET average = excluded.average, count = excluded.count, updated_at = excluded.updated_at`)
     .run(appId, store, average, count, new Date().toISOString());

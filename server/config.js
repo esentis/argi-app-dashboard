@@ -1,10 +1,12 @@
-// Loads config.json (or the file in $CONFIG_FILE) and fills in defaults.
+// Reads and writes config.json (or the file in $CONFIG_FILE). A missing file is fine:
+// the dashboard then starts empty and the setup screens in the browser create it.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const CONFIG_FILE = path.resolve(ROOT, process.env.CONFIG_FILE || 'config.json');
+export const CREDENTIALS_DIR = path.resolve(ROOT, process.env.CREDENTIALS_DIR || 'credentials');
 
 const DEFAULTS = {
   brand: { name: 'App Dashboard', logoUrl: '', accentColor: '#2a6fdb' },
@@ -18,11 +20,53 @@ const DEFAULTS = {
 
 const resolvePath = (p) => (p ? path.resolve(ROOT, p) : p);
 
-export function loadConfig() {
-  if (!fs.existsSync(CONFIG_FILE)) {
-    throw new Error(`No config found at ${CONFIG_FILE}. Run "npm run setup" or copy config.example.json to config.json.`);
+/** Writes a file only this user can read, also when it already existed with wider access. */
+export function writePrivate(file, contents) {
+  fs.writeFileSync(file, contents, { mode: 0o600 });
+  try {
+    fs.chmodSync(file, 0o600);
+  } catch {
+    // drives without permissions (exFAT, some network shares) refuse; nothing more to do there
   }
-  const raw = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
+}
+
+/** The file as written, without defaults. {} when there is none yet. */
+export function readRawConfig() {
+  return fs.existsSync(CONFIG_FILE) ? JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')) : {};
+}
+
+/** Merges `changes` into config.json (null removes a key) and writes it. */
+export function saveConfig(changes) {
+  const raw = readRawConfig();
+  for (const [k, v] of Object.entries(changes)) {
+    if (v === null) delete raw[k];
+    else raw[k] = v;
+  }
+  fs.mkdirSync(path.dirname(CONFIG_FILE), { recursive: true });
+  writePrivate(CONFIG_FILE, `${JSON.stringify(raw, null, 2)}\n`); // may hold the password
+  return raw;
+}
+
+/** Stores a key file in the credentials folder; returns the path config.json keeps. */
+export function saveCredential(name, contents) {
+  fs.mkdirSync(CREDENTIALS_DIR, { recursive: true });
+  const file = path.join(CREDENTIALS_DIR, path.basename(name));
+  writePrivate(file, contents);
+  const rel = path.relative(ROOT, file);
+  return rel.startsWith('..') ? file : rel;
+}
+
+/** Deletes a key file, but only one this dashboard keeps in its credentials folder. */
+export function removeCredential(file, keep) {
+  if (!file) return;
+  const full = path.resolve(ROOT, file);
+  // `keep` is the file still in use; config.json may spell the same file differently (./x, other case).
+  if (keep && full.toLowerCase() === path.resolve(ROOT, keep).toLowerCase()) return;
+  if (path.dirname(full) === CREDENTIALS_DIR) fs.rmSync(full, { force: true });
+}
+
+export function loadConfig() {
+  const raw = readRawConfig();
   const cfg = {
     ...DEFAULTS,
     ...raw,
@@ -34,6 +78,8 @@ export function loadConfig() {
   if (process.env.PORT) cfg.server.port = Number(process.env.PORT);
   if (process.env.HOST) cfg.server.host = process.env.HOST;
   if (process.env.DASHBOARD_PASSWORD) cfg.server.password = process.env.DASHBOARD_PASSWORD;
+  if (process.env.PUBLIC_URL) cfg.server.publicUrl = process.env.PUBLIC_URL;
+  if (cfg.server.publicUrl) cfg.server.publicUrl = String(cfg.server.publicUrl).replace(/\/+$/, ''); // "https://x/" would give "//oauth/…"
 
   if (cfg.apple?.issuerId) {
     cfg.apple = {
@@ -43,7 +89,7 @@ export function loadConfig() {
     };
   } else cfg.apple = null;
 
-  if (cfg.google?.reportsBucket || cfg.google?.oauthClientFile || cfg.google?.serviceAccountKeyFile) {
+  if (cfg.google?.oauthClientFile || cfg.google?.serviceAccountKeyFile) {
     cfg.google = {
       feeRate: 0.15,
       ...cfg.google,

@@ -39,14 +39,14 @@ export async function oauthExchangeCode({ clientId, clientSecret }, code, redire
     body: new URLSearchParams({ code, client_id: clientId, client_secret: clientSecret, redirect_uri: redirectUri, grant_type: 'authorization_code' }),
   });
   const json = await res.json();
-  if (!res.ok || !json.refresh_token) throw new Error(`Google sign-in failed: ${JSON.stringify(json).slice(0, 300)}`);
+  if (!res.ok || !json.refresh_token) throw new Error(`Google sign-in failed: ${json.error_description || json.error || 'Google sent no refresh token'}`);
   return json.refresh_token;
 }
 
 export class GoogleClient {
   /**
    * auth: { type: 'oauth', clientId, clientSecret, refreshToken }
-   *    or { type: 'serviceAccount', keyFile }
+   *    or { type: 'serviceAccount', keyFile } / { type: 'serviceAccount', key: parsedJson }
    */
   constructor(auth, { reportsBucket }) {
     this.auth = auth;
@@ -60,7 +60,7 @@ export class GoogleClient {
     if (this.accessToken && now < this.tokenExp - 60) return this.accessToken;
     let body;
     if (this.auth.type === 'serviceAccount') {
-      const key = JSON.parse(fs.readFileSync(this.auth.keyFile, 'utf8'));
+      const key = this.auth.key || JSON.parse(fs.readFileSync(this.auth.keyFile, 'utf8'));
       const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
       const unsigned = `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64({
         iss: key.client_email, scope: GOOGLE_SCOPES.join(' '), aud: TOKEN_URL, iat: now, exp: now + 3600,
@@ -192,22 +192,48 @@ export class GoogleClient {
     return out;
   }
 
+  /** Release tracks and the store-listing icon, read from one throwaway edit: { tracks, icon }. */
   async tracks(pkg) {
     const base = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${pkg}/edits`;
     const edit = await this.request(base, { method: 'POST', body: {} });
     try {
       const json = await this.request(`${base}/${edit.id}/tracks`);
-      return (json.tracks || []).flatMap((t) => {
+      const tracks = (json.tracks || []).flatMap((t) => {
         const rel = (t.releases || [])[0];
         if (!rel) return []; // empty testing tracks are noise
-        return [{ track: t.track, version: rel.name || (rel.versionCodes || []).join(','), state: rel.status || '' }];
+        // Play's default release name is "versionCode (versionName)"; keep only the version name, as the App Store shows it.
+        const version = /^\d+ \((.+)\)$/.exec(rel.name || '')?.[1] || rel.name || (rel.versionCodes || []).join(',');
+        return [{ track: t.track, version, state: rel.status || '' }];
       });
+      let icon = null;
+      try {
+        const lang = (await this.request(`${base}/${edit.id}/listings`)).listings?.[0]?.language;
+        const url = lang && (await this.request(`${base}/${edit.id}/listings/${lang}/icon`)).images?.[0]?.url;
+        if (url) icon = `${url}=s256`; // Google image URLs take a size suffix
+      } catch {
+        // no listing yet: the dashboard shows the app's initial instead
+      }
+      return { tracks, icon };
     } finally {
       await this.request(`${base}/${edit.id}`, { method: 'DELETE' }).catch(() => {});
     }
   }
 
-  // ---- Play Developer Reporting: crash and ANR rates ------------------------------
+  // ---- Play Developer Reporting: app list, crash and ANR rates --------------------
+
+  /** Every app this account can see in Play Console: [{ packageName, displayName }]. */
+  async listApps() {
+    const apps = [];
+    let pageToken;
+    do {
+      const q = new URLSearchParams({ pageSize: '1000' });
+      if (pageToken) q.set('pageToken', pageToken);
+      const json = await this.request(`https://playdeveloperreporting.googleapis.com/v1beta1/apps:search?${q}`);
+      for (const a of json.apps || []) apps.push({ packageName: a.packageName, displayName: a.displayName || a.packageName });
+      pageToken = json.nextPageToken;
+    } while (pageToken);
+    return apps;
+  }
 
   async vitals(pkg, metricSet, metrics, startDate, endDate) {
     const d = (s) => {

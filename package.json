@@ -11,9 +11,10 @@
     "setup": "node scripts/setup.js",
     "start": "node server/index.js",
     "sync": "node scripts/sync.js",
+    "test": "node --test",
     "dev": "node --watch server/index.js & vite web",
     "build": "vite build web",
-    "postinstall": "node -e \"require('fs').existsSync('web/dist')||console.log('\\nNext: npm run setup, then npm run build && npm start\\n')\""
+    "postinstall": "vite build web --logLevel warn"
   },
   "dependencies": {
     "fflate": "^0.8.2"

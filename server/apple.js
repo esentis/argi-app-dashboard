@@ -13,11 +13,12 @@ const UPDATE_TYPES = new Set(['7', '7F', '7T', 'F7']);
 const isIap = (t) => t.startsWith('IA') || t.startsWith('FI');
 
 export class AppleClient {
-  constructor({ issuerId, keyId, privateKeyFile, vendorNumber }) {
+  /** Pass privateKey (the .p8 text) or privateKeyFile (its path). */
+  constructor({ issuerId, keyId, privateKeyFile, privateKey, vendorNumber }) {
     this.issuerId = issuerId;
     this.keyId = keyId;
     this.vendorNumber = vendorNumber;
-    this.key = crypto.createPrivateKey(fs.readFileSync(privateKeyFile, 'utf8'));
+    this.key = crypto.createPrivateKey(privateKey || fs.readFileSync(privateKeyFile, 'utf8'));
     this.token = null;
     this.tokenExp = 0;
   }
@@ -35,7 +36,8 @@ export class AppleClient {
   }
 
   async request(path, { accept = 'application/json', allow404 = false } = {}) {
-    const url = path.startsWith('http') ? path : API + path;
+    const url = new URL(path, API);
+    if (url.origin !== API) throw new Error('Apple sent a link to another site; not followed'); // the key is only ever sent to Apple
     for (let attempt = 0; ; attempt++) {
       const res = await fetch(url, { headers: { Authorization: `Bearer ${this.jwt()}`, Accept: accept } });
       if (res.status === 429 && attempt < 3) {

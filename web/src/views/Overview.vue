@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { AppIcon, Delta, Sparkline, Stars, VitalsStatus } from '../components/Bits.js';
+import { AppIcon, Delta, Sparkline, Stars, StoreIcon, VitalsStatus } from '../components/Bits.js';
 import StoreBars from '../components/StoreBars.vue';
 import { api, reviewMeta, fmtDate, fmtMoney, fmtNum, fmtRating, friendlyState, state, STORES, sumStores } from '../lib.js';
 
@@ -41,44 +41,47 @@ const open = (id) => { location.hash = `#/app/${id}`; };
 
 <template>
   <div v-if="error" class="banner error"><p>Couldn't load data: {{ error }}</p></div>
-  <template v-if="data">
+  <div v-if="data && !data.apps.length" class="card welcome" style="text-align: center; padding: 40px">
+    <h2>No apps yet</h2>
+    <p class="lead">Connect the App Store or Google Play and pick the apps you want to follow.</p>
+    <a class="btn primary" href="#/welcome">Set up the dashboard</a>
+  </div>
+  <template v-else-if="data">
     <div class="grid tiles">
-      <div class="card tile">
-        <div class="label">Downloads</div>
+      <a class="card tile tile-link hero" href="#/breakdown/downloads">
+        <div class="label">Downloads<span class="chev" aria-hidden="true">›</span></div>
         <div class="value">{{ fmtNum(sumStores(t.current.downloads)) }}</div>
         <div class="foot">
           <Delta :cur="sumStores(t.current.downloads)" :prev="sumStores(t.previous.downloads)" />
-          <span v-for="s in stores" :key="s" class="split"><i class="key" :class="s"></i>{{ fmtNum(t.current.downloads[s]) }}</span>
+          <span v-for="s in stores" :key="s" class="split"><StoreIcon :store="s" />{{ fmtNum(t.current.downloads[s]) }}</span>
         </div>
-      </div>
-      <div class="card tile">
-        <div class="label">Revenue</div>
+      </a>
+      <a class="card tile tile-link" href="#/breakdown/revenue">
+        <div class="label">Revenue<span class="chev" aria-hidden="true">›</span></div>
         <div class="value">{{ fmtMoney(sumStores(t.current.revenue)) }}</div>
         <div class="foot">
           <Delta :cur="sumStores(t.current.revenue)" :prev="sumStores(t.previous.revenue)" />
-          <span v-for="s in stores" :key="s" class="split"><i class="key" :class="s"></i>{{ fmtMoney(t.current.revenue[s]) }}</span>
+          <span v-for="s in stores" :key="s" class="split"><StoreIcon :store="s" />{{ fmtMoney(t.current.revenue[s]) }}</span>
         </div>
-      </div>
-      <div class="card tile">
-        <div class="label">Average rating</div>
+      </a>
+      <a class="card tile tile-link" href="#/breakdown/rating">
+        <div class="label">Avg rating<span class="chev" aria-hidden="true">›</span></div>
         <div class="value">{{ fmtRating(rating) }}</div>
         <div class="foot">across {{ data.apps.filter((a) => Object.values(a.ratings).some((r) => r.average)).length }} rated apps</div>
-      </div>
-      <div class="card tile">
-        <div class="label">New reviews</div>
+      </a>
+      <a class="card tile tile-link" href="#/breakdown/reviews">
+        <div class="label">New reviews<span class="chev" aria-hidden="true">›</span></div>
         <div class="value">{{ fmtNum(data.reviews.count) }}</div>
         <div class="foot">in the last {{ data.range.days }} days</div>
-      </div>
+      </a>
     </div>
 
     <div class="grid two">
       <div class="card">
-        <div class="card-head"><div><h2>Downloads per day</h2><p class="sub">First-time installs, all apps</p></div></div>
-        <StoreBars :dates="data.dates" :series="data.series.downloads" :stores="stores" :format="fmtNum" :loading="loading" />
+        <StoreBars title="Downloads" sub="First-time installs, all apps" :dates="data.dates" :series="data.series.downloads" :stores="stores" :format="fmtNum" :loading="loading" />
       </div>
       <div class="card">
-        <div class="card-head"><div><h2>Revenue per day</h2><p class="sub">After store fees, in {{ state.config.currency }}</p></div></div>
-        <StoreBars :dates="data.dates" :series="data.series.revenue" :stores="stores" :format="(v) => fmtMoney(v)" :loading="loading" />
+        <StoreBars title="Revenue" :sub="`After store fees, in ${state.config.currency}`" :dates="data.dates" :series="data.series.revenue" :stores="stores" :format="(v) => fmtMoney(v)" :loading="loading" />
       </div>
     </div>
 
@@ -104,7 +107,7 @@ const open = (id) => { location.hash = `#/app/${id}`; };
                   <AppIcon :app="a" />
                   <div class="stack">
                     <span class="app-name">{{ a.name }}</span>
-                    <span class="row small muted"><span v-for="s in a.stores" :key="s" class="row"><i class="key" :class="s"></i>{{ STORES[s].short }}</span></span>
+                    <span class="row small muted"><span v-for="s in a.stores" :key="s" class="row"><StoreIcon :store="s" /></span></span>
                   </div>
                 </div>
               </td>
@@ -119,8 +122,8 @@ const open = (id) => { location.hash = `#/app/${id}`; };
               <td>
                 <div class="stack small">
                   <span v-for="s in a.stores" :key="s" class="row">
-                    <i class="key" :class="s"></i>
-                    <template v-if="a.ratings[s]?.average">{{ fmtRating(a.ratings[s].average) }}<span v-if="a.ratings[s].count" class="muted">({{ fmtNum(a.ratings[s].count) }})</span></template>
+                    <StoreIcon :store="s" />
+                    <template v-if="a.ratings[s]?.average">{{ fmtRating(a.ratings[s].average) }}</template>
                     <span v-else class="muted">no ratings</span>
                   </span>
                 </div>
@@ -129,7 +132,7 @@ const open = (id) => { location.hash = `#/app/${id}`; };
               <td>
                 <div class="stack small">
                   <span v-for="s in a.stores" :key="s" class="row">
-                    <i class="key" :class="s"></i>
+                    <StoreIcon :store="s" />
                     <span>{{ liveVersion(a, s)?.version || 'not live' }}</span>
                     <span v-if="nextVersion(a, s)" class="pill">{{ nextVersion(a, s).version }} {{ friendlyState(nextVersion(a, s).state) }}</span>
                   </span>
@@ -148,7 +151,7 @@ const open = (id) => { location.hash = `#/app/${id}`; };
         <div v-for="r in reviews.slice(0, 5)" :key="r.store + r.id" class="review">
           <div class="review-head">
             <Stars :n="r.rating" />
-            <span class="row"><i class="key" :class="r.store"></i><strong>{{ appName(r.app_id) }}</strong></span>
+            <span class="row"><StoreIcon :store="r.store" /><strong>{{ appName(r.app_id) }}</strong></span>
             <span class="muted">{{ reviewMeta(r) }}</span>
           </div>
           <div v-if="r.title" class="title">{{ r.title }}</div>

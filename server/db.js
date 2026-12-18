@@ -32,6 +32,11 @@ CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT);
 
 export function openDb(dataDir) {
   fs.mkdirSync(dataDir, { recursive: true });
+  try {
+    fs.chmodSync(dataDir, 0o700); // the database holds the Google sign-in token
+  } catch {
+    // drives without permissions refuse
+  }
   const db = new DatabaseSync(path.join(dataDir, 'dashboard.sqlite'));
   db.exec(SCHEMA);
 
@@ -50,7 +55,8 @@ export function openDb(dataDir) {
       kvSet.run(key, JSON.stringify(value));
     },
     setMetric(appId, store, date, metric, value) {
-      if (value == null || Number.isNaN(value)) return;
+      if (value == null || !Number.isFinite(value)) return;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) return; // garbled report row
       metricSet.run(appId, store, date, metric, value);
     },
     tx(fn) {

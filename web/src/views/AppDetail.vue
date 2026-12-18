@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { AppIcon, Stars, VitalsStatus } from '../components/Bits.js';
+import { AppIcon, Stars, StoreIcon, VitalsStatus } from '../components/Bits.js';
 import RateLine from '../components/RateLine.vue';
 import StoreBars from '../components/StoreBars.vue';
 import { api, reviewMeta, fmtDate, fmtMoney, fmtNum, fmtRating, friendlyState, state, STORES, VITALS_LIMITS } from '../lib.js';
@@ -50,32 +50,30 @@ const trackLabel = (t) => ({ live: 'Live', next: 'Next version', production: 'Pr
       <div class="stack">
         <h2>{{ app.name }}</h2>
         <span class="row small muted">
-          <a v-for="s in app.stores" :key="s" :href="storeUrl(s)" target="_blank" rel="noopener" class="row" style="margin-right: 10px"><i class="key" :class="s"></i>{{ STORES[s].label }} ↗</a>
+          <a v-for="s in app.stores" :key="s" :href="storeUrl(s)" target="_blank" rel="noopener" class="row" style="margin-right: 10px"><StoreIcon :store="s" decorative />{{ STORES[s].label }} ↗</a>
         </span>
       </div>
     </div>
 
     <div class="grid tiles">
       <div class="card tile" v-for="s in app.stores" :key="'dl' + s">
-        <div class="label row"><i class="key" :class="s"></i>{{ STORES[s].label }} downloads</div>
+        <div class="label row"><StoreIcon :store="s" />Downloads</div>
         <div class="value">{{ fmtNum(total('downloads', s)) }}</div>
         <div class="foot">{{ fmtMoney(total('revenue', s)) }} revenue</div>
       </div>
       <div class="card tile" v-for="s in app.stores" :key="'r' + s">
-        <div class="label row"><i class="key" :class="s"></i>{{ STORES[s].label }} rating</div>
+        <div class="label row"><StoreIcon :store="s" />Rating</div>
         <div class="value">{{ fmtRating(app.ratings[s]?.average) }}</div>
-        <div class="foot">{{ app.ratings[s]?.count ? `${fmtNum(app.ratings[s].count)} ratings` : s === 'apple' ? 'in the countries set in config' : 'all-time average' }}</div>
+        <div class="foot">all-time average</div>
       </div>
     </div>
 
     <div class="grid two">
       <div class="card">
-        <div class="card-head"><div><h2>Downloads per day</h2><p class="sub">First-time installs</p></div></div>
-        <StoreBars :dates="data.dates" :series="series('downloads')" :stores="app.stores" :format="fmtNum" :loading="loading" />
+        <StoreBars title="Downloads" sub="First-time installs" :dates="data.dates" :series="series('downloads')" :stores="app.stores" :format="fmtNum" :loading="loading" />
       </div>
       <div class="card">
-        <div class="card-head"><div><h2>Revenue per day</h2><p class="sub">After store fees, in {{ state.config.currency }}</p></div></div>
-        <StoreBars :dates="data.dates" :series="series('revenue')" :stores="app.stores" :format="(v) => fmtMoney(v)" :loading="loading" />
+        <StoreBars title="Revenue" :sub="`After store fees, in ${state.config.currency}`" :dates="data.dates" :series="series('revenue')" :stores="app.stores" :format="(v) => fmtMoney(v)" :loading="loading" />
       </div>
     </div>
 
@@ -97,7 +95,7 @@ const trackLabel = (t) => ({ live: 'Live', next: 'Next version', production: 'Pr
         <div v-if="!app.releases.length" class="empty">No release information yet</div>
         <dl class="facts">
           <template v-for="r in app.releases" :key="r.store + r.track">
-            <dt class="row"><i class="key" :class="r.store"></i>{{ trackLabel(r.track) }}</dt>
+            <dt class="row"><StoreIcon :store="r.store" />{{ trackLabel(r.track) }}</dt>
             <dd>{{ r.version || '–' }} <span class="pill">{{ friendlyState(r.state) }}</span></dd>
           </template>
         </dl>
@@ -111,7 +109,7 @@ const trackLabel = (t) => ({ live: 'Live', next: 'Next version', production: 'Pr
         <div v-for="r in data.reviews" :key="r.store + r.id" class="review">
           <div class="review-head">
             <Stars :n="r.rating" />
-            <span class="row"><i class="key" :class="r.store"></i>{{ STORES[r.store].short }}</span>
+            <span class="row"><StoreIcon :store="r.store" /></span>
             <span class="muted">{{ reviewMeta(r) }}</span>
           </div>
           <div v-if="r.title" class="title">{{ r.title }}</div>

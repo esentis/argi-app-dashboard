@@ -3,5 +3,13 @@ web/dist
 data
 credentials
 config.json
+.env
+concepts
+brand
 ._*
+**/._*
 .git
+**/*.p8
+**/*.pem
+**/client_secret*.json
+.env.*

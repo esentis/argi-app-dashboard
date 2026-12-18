@@ -10,7 +10,7 @@ A self-hosted dashboard for your mobile apps. It shows the App Store and Google 
 
 It runs on your own machine (or server), keeps its data in a local SQLite file and syncs from the stores once a day. There's no account to create and no third-party service holds your data.
 
-Brand name, logo, accent colour and currency are set in `config.json`, so anyone can run their own copy.
+Anyone can run their own copy: the name, logo, accent colour and currency are set in the dashboard itself.
 
 ## What you need
 
@@ -25,17 +25,22 @@ You can connect only one of the stores if you like.
 ```bash
 git clone <this repo> app-dashboard
 cd app-dashboard
-npm install
-npm run setup     # asks for your keys, finds your apps, writes config.json
-npm run build     # builds the web page
-npm start         # open http://127.0.0.1:4310
+npm install       # also builds the web page
+npm start         # then open http://127.0.0.1:4310
 ```
 
-`npm run setup` explains each value it asks for. The full click-by-click guide for getting the keys is in **[docs/SETUP.md](docs/SETUP.md)**, which takes about 15 minutes.
+The first time, the dashboard opens on a short setup:
 
-If you sign in to Google with OAuth (the default), click **Connect Google** in the dashboard once after starting it.
+1. **Name**: your dashboard's name, currency and colour.
+2. **App Store**: choose the `.p8` key file and paste three values. The dashboard checks them with Apple right away.
+3. **Google Play**: choose the OAuth client file, paste the reports bucket and click **Sign in with Google**.
+4. **Apps**: your apps from both stores, with the iPhone and Android versions of each game already paired. Untick any you don't want.
 
-The first sync starts by itself and reads up to 120 days of history. It takes about a minute.
+Each step has a "Where do I get these?" guide; **[docs/SETUP.md](docs/SETUP.md)** has the same steps with more detail (about 15 minutes in all). Skip a store you don't use.
+
+The first sync then starts by itself and reads up to 120 days of history. It takes about a minute. Everything can be changed later under **Settings**.
+
+On a machine with no browser, `npm run setup` asks the same questions in the terminal.
 
 ## Everyday use
 
@@ -44,14 +49,15 @@ The first sync starts by itself and reads up to 120 days of history. It takes ab
 | `npm start` | Runs the dashboard and syncs once a day at `sync.dailyAt` |
 | `npm run sync` | Syncs now from the command line |
 | `npm run sync -- --full` | Re-reads all history (use after changing apps or currency) |
-| `npm run setup` | Changes settings; your current answers are the defaults |
+| `npm run setup` | The setup questions in the terminal, for machines without a browser |
 | `npm run dev` | Development mode with hot reload (frontend on :5173) |
+| `npm test` | Checks the security protections. Uses temporary folders, no store account needed |
 
-**Settings** in the dashboard also has a **Sync now** button and the log of recent syncs.
+**Settings** in the dashboard changes connections, apps, name and currency, and has a **Sync now** button and the log of recent syncs. Only the computer running the dashboard can change settings, unless a password is set.
 
 ## Configuration
 
-Everything lives in `config.json`. Look at `config.example.json` for every option.
+The setup screens write `config.json`; you can also edit it by hand (restart afterwards). Look at `config.example.json` for every option. `CONFIG_FILE`, `CREDENTIALS_DIR` and `DATA_DIR` move the config file, key folder and database elsewhere.
 
 | Key | Meaning |
 |---|---|
@@ -68,7 +74,17 @@ Everything lives in `config.json`. Look at `config.example.json` for every optio
 | `google.serviceAccountKeyFile` | Service account key, instead of OAuth |
 | `google.reportsBucket` | Your Play Console reports bucket (`pubsite_prod_…`) |
 | `google.feeRate` | Google's fee taken off sales (`0.15` = 15%, the small-business rate) |
-| `apps[]` | `{ id, name, appleId, androidPackage }`. An app can have one or both store IDs |
+| `apps[]` | `{ id, name, appleId, androidPackage }`. An app can have one or both store IDs, and a store app belongs to one entry only. Up to 500 apps |
+
+Environment variables, which win over `config.json`:
+
+| Variable | Meaning |
+|---|---|
+| `PORT`, `HOST` | Same as `server.port` and `server.host` |
+| `DASHBOARD_PASSWORD` | Same as `server.password` |
+| `PUBLIC_URL` | Same as `server.publicUrl` |
+| `TRUSTED_PROXY` | Address of your reverse proxy as the dashboard sees it (several: comma-separated). Only needed when the proxy is not on the same machine; see [Security](#security) |
+| `SETUP_OPEN` | `1` lets every visitor change settings while no password is set. Only for Docker with the port published on `127.0.0.1`, which is how `docker-compose.yml` ships |
 
 ## How the numbers are made
 
@@ -89,24 +105,36 @@ Things to know:
 
 ## Running it on a server
 
-1. Set a password: `server.password` in config or `DASHBOARD_PASSWORD` in the environment.
-2. Set `server.host` to `0.0.0.0` and put it behind HTTPS (Caddy, nginx, Cloudflare Tunnel…).
-3. For Google, either use a **service account** (simplest when hosted), or create a **Web application** OAuth client with the redirect URI `https://YOUR-HOST/oauth/google/callback` and set `server.publicUrl` to `https://YOUR-HOST`.
+1. Set a password of 12 or more characters: `server.password` in config or `DASHBOARD_PASSWORD` in the environment. It is the only lock: everyone who has it can read everything and change every setting.
+2. Set `server.host` to `0.0.0.0` and put it behind HTTPS (Caddy, nginx, Cloudflare Tunnel…). Never open it to the internet over plain HTTP.
+3. Set `server.publicUrl` to the address people open, e.g. `https://stats.example.com`.
+4. Make the proxy pass the visitor's address and the host name on. Caddy and Cloudflare Tunnel do. For nginx add `proxy_set_header X-Forwarded-For $remote_addr; proxy_set_header Host $host;`.
+5. If the proxy runs on another machine, or the dashboard runs in Docker, set `TRUSTED_PROXY` to the proxy's address.
+6. For Google, either use a **service account** (simplest when hosted), or create a **Web application** OAuth client with the redirect URI `https://YOUR-HOST/oauth/google/callback`.
+
+[Security](#security) explains what steps 4 and 5 protect against.
 
 ### Docker
 
 ```bash
-npm run setup                 # creates config.json and credentials/ (needs Node once)
-docker compose up -d --build  # http://localhost:4310
+docker compose up -d --build  # then open http://127.0.0.1:4310 and follow the setup
 ```
 
-`config.json`, `credentials/` and `data/` are mounted from the project folder. Docker runs the server on `0.0.0.0`, so set `DASHBOARD_PASSWORD` if other machines can reach it.
+Settings, keys and the database are kept in the `data/` folder next to `docker-compose.yml`. As shipped it only answers on this computer; to open it to others, follow the comment in `docker-compose.yml` and set `DASHBOARD_PASSWORD`.
 
 ## Security
 
 - Key files sit in `credentials/`. They, `config.json` and `data/` are git-ignored. Never commit them.
 - Use a **read-only** Apple key. The "Sales and Reports" role is enough for everything this dashboard shows.
 - The Google refresh token is stored in `data/dashboard.sqlite`. **Settings → Disconnect** removes it. You can also revoke access at [myaccount.google.com/permissions](https://myaccount.google.com/permissions).
+- Without a password the dashboard answers only on `localhost`, a bare IP address or `server.publicUrl`, and only this computer can change settings. Anyone else who can reach it can still **read** it, so set a password before opening it to a network.
+- With a password, ten wrong tries from one address lock that address out for 15 minutes. The password travels with every request, so always put HTTPS in front when hosting. It is kept as plain text in `config.json` (or the environment); keep that file private.
+- If the proxy is not on the same machine as the dashboard (or the dashboard runs in Docker), also set `TRUSTED_PROXY` to the proxy's address as the dashboard sees it. Otherwise all visitors share one wrong-password counter, and one guesser locks everyone out. The lockout line in the log names the address to use.
+- A reverse proxy must pass the visitor's address on (`X-Forwarded-For`; Caddy and Cloudflare Tunnel do, for nginx add `proxy_set_header X-Forwarded-For $remote_addr; proxy_set_header Host $host;`). Without those lines nginx passes on whatever the visitor claims: with no claim every visitor looks like this computer, and a guesser can invent a new address for every try and never be locked out.
+- Other websites can't send requests to the dashboard on your behalf, and it can't be embedded in another page. `npm test` checks these protections.
+- A script of your own that changes something (for example `curl -X POST …/api/sync` from a cron job) must send the header `Content-Type: application/json`, or it is refused.
+- Saving settings never deletes collected numbers. An app you remove, or a store you unlink from an app, is hidden; link it again and its history is back.
+- Known limits: there is one shared password, no user accounts and no log-out button (close the browser to end a session). The password, the store keys and the Google token are stored unencrypted on the machine, so protect the machine and its backups. In Docker the dashboard runs as root inside its container.
 - The dashboard only reads. It never changes anything in either store. To list Android releases it opens a Play Console draft and deletes it without saving, which is how Google's API works.
 
 ## Troubleshooting
@@ -120,3 +148,8 @@ docker compose up -d --build  # http://localhost:4310
 | Vitals warning | Turn on the **Google Play Developer Reporting API**. Small apps may have no vitals data |
 | Google sign-in stops working after 7 days | Your OAuth consent screen is "External" in "Testing" mode. Publish it, or use "Internal" with a Workspace account |
 | `node:sqlite` not found | Update Node to 22.13 or newer |
+| "This request came from another website and was blocked" when saving, on your own dashboard | The proxy is not passing the host name on, or you opened the dashboard under an address other than `server.publicUrl`. See step 3 and 4 of [Running it on a server](#running-it-on-a-server). From a script, send `Content-Type: application/json` |
+| "Set a password (or server.publicUrl) to open the dashboard under this address" | Without a password the dashboard only answers on `localhost`, an IP address or `server.publicUrl`. Set one of the two |
+| "Too many wrong passwords" | Ten wrong tries lock an address out for 15 minutes. Wait, or restart the dashboard. If it happens to everyone at once, set `TRUSTED_PROXY` |
+| Settings and the Sync buttons are greyed out or refused | Without a password only the computer running the dashboard can change things. Set a password to manage it from elsewhere |
+| "… are both linked to …" when saving apps | One store app is on two rows. Untick one of the rows, or clear the Google Play field on one of them |

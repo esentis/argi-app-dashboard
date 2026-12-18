@@ -4,12 +4,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import { AppleClient } from '../server/apple.js';
-import { CONFIG_FILE, ROOT, slug } from '../server/config.js';
+import { CONFIG_FILE, ROOT, saveCredential, slug, writePrivate } from '../server/config.js';
 import { readOAuthClient } from '../server/google.js';
+import { buildApps } from '../server/setup.js';
 
 const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
 const old = fs.existsSync(CONFIG_FILE) ? JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')) : {};
-const CRED_DIR = path.join(ROOT, 'credentials');
 
 const lines = rl[Symbol.asyncIterator](); // also works when answers are piped in
 
@@ -27,10 +27,7 @@ async function yes(q, def = true) {
 function keepCredential(file) {
   const src = path.resolve(file.replace(/^~/, process.env.HOME));
   if (!fs.existsSync(src)) throw new Error(`File not found: ${src}`);
-  fs.mkdirSync(CRED_DIR, { recursive: true });
-  const dest = path.join(CRED_DIR, path.basename(src));
-  if (src !== dest) fs.copyFileSync(src, dest);
-  return path.relative(ROOT, dest);
+  return saveCredential(path.basename(src), fs.readFileSync(src));
 }
 
 console.log('\nApp Dashboard setup. Press Enter to keep the value in [brackets].\n');
@@ -57,7 +54,7 @@ if (await yes('\nConnect the App Store?', Boolean(old.apple) || !old.google)) {
     vendorNumber: await ask('  Vendor number', a.vendorNumber),
   };
   try {
-    const client = new AppleClient({ ...apple, privateKeyFile: path.join(ROOT, apple.privateKeyFile) });
+    const client = new AppleClient({ ...apple, privateKeyFile: path.resolve(ROOT, apple.privateKeyFile) });
     appleApps = await client.listApps();
     console.log(`  ✓ Connected. Found ${appleApps.length} apps.`);
   } catch (e) {
@@ -76,7 +73,7 @@ if (await yes('\nConnect Google Play?', Boolean(old.google) || !old.apple)) {
   } else {
     google.oauthClientFile = keepCredential(await ask('  Path to the OAuth client JSON (client_secret_….json)', g.oauthClientFile));
     try {
-      readOAuthClient(path.join(ROOT, google.oauthClientFile));
+      readOAuthClient(path.resolve(ROOT, google.oauthClientFile));
       console.log('  ✓ OAuth client file looks right. You will click "Connect Google" in the dashboard.');
     } catch (e) {
       console.log(`  ✗ ${e.message}`);
@@ -101,8 +98,11 @@ for (const r of appleApps) {
   const androidPackage = answer === '-' ? '' : answer;
   apps.push({ id: prev.id || slug(r.name), name: prev.name || r.name.split(':')[0], appleId: r.id, ...(androidPackage ? { androidPackage } : {}) });
 }
+// Keep saved apps this run did not ask about: Android-only ones, and App Store ones when Apple's list was unavailable.
 for (const a of old.apps || []) {
-  if (!a.appleId && a.androidPackage && !apps.some((x) => x.androidPackage === a.androidPackage)) apps.push(a);
+  const asked = a.appleId && appleApps.some((r) => String(r.id) === String(a.appleId));
+  const kept = apps.some((x) => (a.appleId && String(x.appleId) === String(a.appleId)) || (a.androidPackage && x.androidPackage === a.androidPackage));
+  if (!asked && !kept) apps.push(a);
 }
 if (cfg.google) {
   while (await yes('  Add an app that is only on Google Play?', false)) {
@@ -111,9 +111,20 @@ if (cfg.google) {
     if (name && androidPackage) apps.push({ id: slug(name), name, androidPackage });
   }
 }
-cfg.apps = apps.length ? apps : old.apps || [];
+try {
+  // The settings page's own rules: valid store ids, no store app twice, and ids that are unique and kept.
+  cfg.apps = apps.length ? buildApps(apps, old.apps || []) : old.apps || [];
+} catch (e) {
+  console.error(`\nThe app list was not saved: ${e.message}`);
+  process.exit(1);
+}
 
-fs.writeFileSync(CONFIG_FILE, `${JSON.stringify(cfg, null, 2)}\n`);
-console.log(`\nSaved ${path.relative(ROOT, CONFIG_FILE)} with ${cfg.apps.length} apps.`);
-console.log('Next: npm start, then open the address it prints.\n');
+writePrivate(CONFIG_FILE, `${JSON.stringify(cfg, null, 2)}\n`);
+const shown = CONFIG_FILE.startsWith(ROOT) ? path.relative(ROOT, CONFIG_FILE) : CONFIG_FILE;
+console.log(`\n✓ Saved ${shown} with ${cfg.apps.length} apps.`);
+console.log('\nNext:');
+console.log('  npm run build   # once, builds the web page');
+console.log('  npm start       # then open http://127.0.0.1:' + (cfg.server?.port || 4310));
+if (cfg.google?.oauthClientFile) console.log('  and click "Connect Google" in the dashboard.');
+console.log('');
 rl.close();

@@ -1,3 +1,6 @@
+/* the brand's own display font, built from the argi logo (brand/font-pilot); one upright weight, no italic */
+@font-face { font-family: Argi; src: url('./assets/argi-display.woff2') format('woff2'); font-display: swap; }
+
 :root {
   color-scheme: light;
   --accent: #2a6fdb;
@@ -9,14 +12,17 @@
   --grid: #e7e7e7;
   --axis: #c2c2c2;
   --border: rgba(11, 11, 11, 0.1);
-  --series-apple: #257de0;
-  --series-google: #f47230;
+  /* Store colours: cyan App Store, orange Google Play.
+     dataviz validator passes all checks: CVD ΔE 21.1 on white, 23.1 on #161c24. */
+  --series-apple: #0b8fbf;
+  --series-google: #d9700f;
   --good: #0aac23;
   --good-text: #006c10;
   --critical: #dc3c3d;
   --critical-text: #b42324;
   --warning: #fbb315;
   --radius: 12px;
+  --display: Argi, system-ui, -apple-system, sans-serif;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 14px;
   line-height: 1.45;
@@ -24,22 +30,22 @@
   background: var(--page);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --page: #0b0b0b;
-    --surface: #191919;
-    --surface-2: #222222;
-    --ink: #efefef;
-    --ink-2: #9c9c9c;
-    --grid: #303030;
-    --axis: #474747;
-    --border: rgba(255, 255, 255, 0.1);
-    --series-apple: #338ced;
-    --series-google: #e76624;
-    --good-text: #53c556;
-    --critical-text: #eb6263;
-  }
+/* Set on <html> by the theme switch (index.html applies it before the first paint). */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --accent: #6e7ff3;
+  --page: #0e1319;
+  --surface: #161c24;
+  --surface-2: #1e2630;
+  --ink: #e6edf3;
+  --ink-2: #8b98a8;
+  --grid: #28313c;
+  --axis: #3c4756;
+  --border: rgba(148, 170, 200, 0.12);
+  --series-apple: #1ba9d6;
+  --series-google: #e07b1a;
+  --good-text: #53c556;
+  --critical-text: #eb6263;
 }
 
 * { box-sizing: border-box; }
@@ -53,8 +59,9 @@ button { font: inherit; color: inherit; }
 .topbar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; margin-right: auto; }
 .brand img { width: 32px; height: 32px; border-radius: 8px; object-fit: cover; }
-.brand-mark { width: 32px; height: 32px; border-radius: 8px; background: var(--accent); display: grid; place-items: center; }
-.brand h1 { font-size: 18px; font-weight: 650; margin: 0; letter-spacing: -0.01em; }
+.brand .wordmark { display: flex; color: var(--ink); }
+.brand .wordmark svg { height: 34px; width: auto; }
+.brand h1 { font-family: var(--display); font-weight: 400; font-size: 18px; margin: 0; }
 .nav { display: flex; gap: 4px; }
 .nav a { text-decoration: none; padding: 6px 12px; border-radius: 8px; color: var(--ink-2); font-weight: 500; }
 .nav a:hover { background: var(--surface-2); color: var(--ink); }
@@ -76,17 +83,19 @@ button { font: inherit; color: inherit; }
 
 /* Cards and tiles */
 .card { background: var(--surface); border-radius: var(--radius); box-shadow: 0 0 0 1px var(--border); padding: 18px 20px; }
-.card h2 { font-size: 15px; font-weight: 600; margin: 0; }
+.card h2 { font-family: var(--display); font-weight: 400; font-size: 19px; letter-spacing: 0.01em; text-transform: uppercase; margin: 0; }
 .card .sub { color: var(--ink-2); font-size: 13px; margin: 2px 0 0; }
-.card-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.card-head { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 12px; }
+.card-head .legend { margin-top: 3px; }
 .card-head > div:first-child { flex: 1; }
 .grid { display: grid; gap: 16px; }
 .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 16px; }
 .two { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 16px; }
-@media (max-width: 900px) { .tiles { grid-template-columns: repeat(2, 1fr); } .two { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .two { grid-template-columns: minmax(0, 1fr); } } /* minmax(0, …): a column must not grow to its content (a chart canvas, a wide table) */
 
-.tile .label { color: var(--ink-2); font-size: 13px; }
-.tile .value { font-size: 28px; font-weight: 650; letter-spacing: -0.02em; margin-top: 4px; }
+.tile { container-type: inline-size; box-shadow: none; border: 2px solid var(--ink); border-radius: 8px; }
+.tile .label { color: var(--ink); font-size: 12.5px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; } /* one line, so every tile's number starts at the same height */
+.tile .value { font-family: var(--display); font-weight: 400; font-size: min(52px, 25cqi); line-height: 1.05; letter-spacing: 0; margin: 2px 0 6px; font-variant-numeric: tabular-nums; }
 .tile .foot { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); margin-top: 4px; min-height: 20px; flex-wrap: wrap; }
 .split { display: inline-flex; align-items: center; gap: 4px; }
 .delta { font-weight: 600; }
@@ -151,7 +160,100 @@ tbody tr.link:hover td { background: var(--surface-2); }
 .back { display: inline-flex; gap: 6px; align-items: center; color: var(--ink-2); text-decoration: none; margin-bottom: 12px; }
 .back:hover { color: var(--ink); }
 .detail-head { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; flex-wrap: wrap; }
-.detail-head h2 { font-size: 22px; margin: 0; letter-spacing: -0.01em; }
+.detail-head h2 { font-family: var(--display); font-weight: 400; font-size: 22px; margin: 0; }
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font-size: 13.5px; }
 .facts dt { color: var(--ink-2); }
 .facts dd { margin: 0; }
+
+/* Forms and setup */
+.form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; max-width: 560px; }
+.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
+.field > span { font-weight: 550; font-size: 13.5px; }
+.field small { color: var(--ink-2); font-size: 12.5px; }
+.field input[type="text"], .field input[type="url"], .field input[type="number"], .field select, .input {
+  font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--axis); border-radius: 8px; padding: 8px 10px; width: 100%;
+}
+.field input:focus, .field select:focus, .input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+.field .row { white-space: normal; gap: 10px; } /* a hint beside a control wraps on narrow screens */
+.field input[type="color"] { flex-shrink: 0; width: 44px; height: 36px; border: 1px solid var(--axis); border-radius: 8px; padding: 2px; background: var(--surface); }
+.file { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.file input { display: none; }
+.actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+.error-text { color: var(--critical-text); font-size: 13.5px; }
+.ok-text { color: var(--good-text); font-size: 13.5px; font-weight: 550; }
+.choice { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.choice label { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 10px; box-shadow: 0 0 0 1px var(--border); cursor: pointer; background: var(--surface); }
+.choice label:has(input:checked) { box-shadow: 0 0 0 2px var(--accent); }
+.choice input { margin-top: 3px; accent-color: var(--accent); }
+details.help { background: var(--surface-2); border-radius: 10px; padding: 10px 14px; font-size: 13.5px; }
+details.help summary { cursor: pointer; font-weight: 550; }
+details.help ol { margin: 8px 0 2px; padding-left: 20px; display: grid; gap: 5px; }
+details.help a { color: var(--accent); }
+.steps { display: flex; gap: 6px; margin: 4px 0 22px; flex-wrap: wrap; }
+.steps span { font-size: 13px; padding: 4px 10px; border-radius: 99px; background: var(--surface-2); color: var(--ink-2); }
+.steps span.on { background: var(--accent); color: #fff; }
+.steps span.done { color: var(--ink); }
+.welcome { max-width: 720px; margin: 24px auto 0; }
+.welcome h2 { font-family: var(--display); font-weight: 400; font-size: 24px; margin: 0 0 6px; }
+.welcome .lead { color: var(--ink-2); margin: 0 0 18px; font-size: 15px; }
+.app-pick td { vertical-align: middle; }
+.app-pick input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); }
+.connected { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Settings: section list + panel */
+.settings { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; align-items: start; }
+.settings-nav { display: grid; gap: 2px; position: sticky; top: 16px; }
+.settings-nav a { display: grid; gap: 2px; padding: 9px 12px; border-radius: 8px; text-decoration: none; color: var(--ink); font-weight: 550; font-size: 14px; }
+.settings-nav a small { color: var(--ink-2); font-weight: 400; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.settings-nav a:hover { background: var(--surface-2); }
+.settings-nav a.active { background: var(--surface); box-shadow: 0 0 0 1px var(--border), inset 3px 0 0 var(--accent); }
+.settings-panel { min-height: 320px; }
+.sync-run { padding: 8px 0; border-top: 1px solid var(--grid); }
+.sync-run summary { cursor: pointer; }
+@media (max-width: 760px) {
+  .settings { grid-template-columns: 1fr; gap: 12px; }
+  .settings-nav { position: static; display: flex; overflow-x: auto; gap: 6px; padding-bottom: 2px; }
+  .settings-nav a { flex: none; padding: 7px 12px; }
+  .settings-nav a small { display: none; }
+  .settings-nav a.active { box-shadow: 0 0 0 1px var(--border), inset 0 -2px 0 var(--accent); }
+}
+
+.theme-switch button { display: grid; place-items: center; padding: 5px 8px; }
+.theme-switch svg { width: 16px; height: 16px; }
+
+/* Tappable overview tiles and the breakdown page */
+a.tile-link { display: block; text-decoration: none; color: inherit; transition: box-shadow .15s, transform .15s; }
+a.tile-link:hover { box-shadow: 0 3px 0 var(--ink); transform: translateY(-1px); }
+a.tile-link:active { transform: scale(.99); }
+a.tile-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tile .label { display: flex; align-items: center; gap: 6px; }
+.tile .chev { margin-left: auto; font-size: 18px; line-height: 1; color: var(--ink-2); transition: transform .15s; }
+a.tile-link:hover .chev { transform: translateX(2px); color: var(--ink); }
+.crumbs { font-size: 13px; color: var(--ink-2); margin-bottom: 6px; }
+.crumbs a { color: var(--ink-2); }
+.crumbs a:hover { color: var(--ink); }
+.page-head { margin-bottom: 16px; }
+.page-title { font-family: var(--display); font-weight: 400 !important; font-size: 30px !important; letter-spacing: 0.01em; text-transform: uppercase; }
+.extra { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; font-size: 13.5px; }
+.extra .label { font-size: 13px; }
+tfoot td { border-top: 1px solid var(--axis); }
+
+.store-icon { width: 15px; height: 15px; flex: none; vertical-align: -2px; }
+/* Same colours as the chart series, so an icon also keys its bars. */
+.store-icon.apple { color: var(--series-apple); }
+.store-icon.google { color: var(--series-google); }
+
+/* Hero tile: filled with the App Store colour, dark ink on top (≥ 5:1 in both themes). */
+.tile.hero { background: var(--series-apple); border-color: var(--series-apple); color: #0b1016; }
+.tile.hero .label, .tile.hero .foot, .tile.hero .chev, .tile.hero .foot .muted { color: #0b1016; }
+.tile.hero .foot { opacity: .8; }
+.tile .sub { font-size: 13px; color: var(--ink-2); }
+
+/* Platform split: one bar, each store's share with its count inside. */
+.split-bar { display: flex; height: 52px; border-radius: 8px; overflow: hidden; gap: 2px; background: var(--surface); }
+.split-bar > div { display: flex; align-items: center; padding: 0 16px; min-width: fit-content; color: #0b1016; font-weight: 650; font-size: 13.5px; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
+.split-bar > div:last-child { justify-content: flex-end; }
+.tile.hero .store-icon, .tile.hero .delta { color: #0b1016; }
+.extras-row { display: flex; flex-wrap: wrap; gap: 8px 32px; }
+.extras-row .extra { gap: 12px; }
+@media (max-width: 520px) { .tile { padding: 14px 14px; } }

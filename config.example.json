@@ -5,7 +5,7 @@
     "logoUrl": ""
   },
   "currency": "EUR",
-  "server": { "host": "127.0.0.1", "port": 4310, "password": "" },
+  "server": { "host": "127.0.0.1", "port": 4310, "password": "", "publicUrl": "" },
   "sync": { "dailyAt": "09:00", "backfillDays": 120 },
   "apple": {
     "issuerId": "00000000-0000-0000-0000-000000000000",

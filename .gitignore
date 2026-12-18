@@ -7,3 +7,8 @@ credentials/*
 .env
 .DS_Store
 ._*
+concepts/
+*.p8
+*.pem
+client_secret*.json
+.env.*
