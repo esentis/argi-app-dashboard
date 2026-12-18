@@ -50,6 +50,8 @@
 
 * { box-sizing: border-box; }
 body { margin: 0; }
+/* keep room for the scrollbar on short pages too, so switching tabs does not shift the layout */
+html { scrollbar-gutter: stable; }
 a { color: inherit; }
 button { font: inherit; color: inherit; }
 
