@@ -57,7 +57,7 @@ button { font: inherit; color: inherit; }
 
 /* Header */
 .topbar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
-.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; margin-right: auto; }
+.brand { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-decoration: none; margin-right: auto; }
 .brand img { width: 32px; height: 32px; border-radius: 8px; object-fit: cover; }
 .brand .wordmark { display: flex; color: var(--ink); }
 .brand .wordmark svg { height: 34px; width: auto; }
@@ -243,17 +243,12 @@ tfoot td { border-top: 1px solid var(--axis); }
 .store-icon.apple { color: var(--series-apple); }
 .store-icon.google { color: var(--series-google); }
 
-/* Hero tile: filled with the App Store colour, dark ink on top (≥ 5:1 in both themes). */
-.tile.hero { background: var(--series-apple); border-color: var(--series-apple); color: #0b1016; }
-.tile.hero .label, .tile.hero .foot, .tile.hero .chev, .tile.hero .foot .muted { color: #0b1016; }
-.tile.hero .foot { opacity: .8; }
 .tile .sub { font-size: 13px; color: var(--ink-2); }
 
 /* Platform split: one bar, each store's share with its count inside. */
 .split-bar { display: flex; height: 52px; border-radius: 8px; overflow: hidden; gap: 2px; background: var(--surface); }
 .split-bar > div { display: flex; align-items: center; padding: 0 16px; min-width: fit-content; color: #0b1016; font-weight: 650; font-size: 13.5px; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
 .split-bar > div:last-child { justify-content: flex-end; }
-.tile.hero .store-icon, .tile.hero .delta { color: #0b1016; }
 .extras-row { display: flex; flex-wrap: wrap; gap: 8px 32px; }
 .extras-row .extra { gap: 12px; }
 @media (max-width: 520px) { .tile { padding: 14px 14px; } }
