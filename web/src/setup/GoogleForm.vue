@@ -35,6 +35,7 @@ async function save() {
 }
 
 async function remove() {
+  if (!confirm('Disconnect Google Play? The stored key file and sign-in are deleted.')) return;
   await api('/api/setup/google', { method: 'DELETE' });
   await loadSetup();
   emit('saved');

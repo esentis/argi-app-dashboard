@@ -90,8 +90,8 @@ const when = (iso) => (iso ? new Date(iso).toLocaleString() : '–');
 
         <template v-else>
           <div class="actions" style="margin: 0 0 14px">
-            <button class="btn primary" :disabled="sync?.running" @click="syncNow()">{{ sync?.running ? 'Syncing…' : 'Sync now' }}</button>
-            <button class="btn" :disabled="sync?.running" @click="syncNow(true)">Re-read all history</button>
+            <button class="btn primary" :disabled="sync?.running || !setup.data.canEdit" @click="syncNow()">{{ sync?.running ? 'Syncing…' : 'Sync now' }}</button>
+            <button class="btn" :disabled="sync?.running || !setup.data.canEdit" @click="syncNow(true)">Re-read all history</button>
           </div>
           <details v-for="(r, i) in (sync?.runs || []).slice(0, 8)" :key="r.id" :open="i === 0" class="sync-run">
             <summary class="row"><strong>{{ when(r.started_at) }}</strong><span class="pill">{{ r.status === 'ok' ? '✓ ok' : r.status === 'error' ? '✗ error' : r.status }}</span></summary>

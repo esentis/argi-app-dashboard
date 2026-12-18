@@ -48,7 +48,7 @@ const open = (id) => { location.hash = `#/app/${id}`; };
   </div>
   <template v-else-if="data">
     <div class="grid tiles">
-      <a class="card tile tile-link" href="#/breakdown/downloads">
+      <a class="card tile tile-link hero" href="#/breakdown/downloads">
         <div class="label">Downloads<span class="chev" aria-hidden="true">›</span></div>
         <div class="value">{{ fmtNum(sumStores(t.current.downloads)) }}</div>
         <div class="foot">
@@ -65,7 +65,7 @@ const open = (id) => { location.hash = `#/app/${id}`; };
         </div>
       </a>
       <a class="card tile tile-link" href="#/breakdown/rating">
-        <div class="label">Average rating<span class="chev" aria-hidden="true">›</span></div>
+        <div class="label">Avg rating<span class="chev" aria-hidden="true">›</span></div>
         <div class="value">{{ fmtRating(rating) }}</div>
         <div class="foot">across {{ data.apps.filter((a) => Object.values(a.ratings).some((r) => r.average)).length }} rated apps</div>
       </a>

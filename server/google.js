@@ -39,7 +39,7 @@ export async function oauthExchangeCode({ clientId, clientSecret }, code, redire
     body: new URLSearchParams({ code, client_id: clientId, client_secret: clientSecret, redirect_uri: redirectUri, grant_type: 'authorization_code' }),
   });
   const json = await res.json();
-  if (!res.ok || !json.refresh_token) throw new Error(`Google sign-in failed: ${JSON.stringify(json).slice(0, 300)}`);
+  if (!res.ok || !json.refresh_token) throw new Error(`Google sign-in failed: ${json.error_description || json.error || 'Google sent no refresh token'}`);
   return json.refresh_token;
 }
 

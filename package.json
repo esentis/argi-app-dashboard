@@ -11,6 +11,7 @@
     "setup": "node scripts/setup.js",
     "start": "node server/index.js",
     "sync": "node scripts/sync.js",
+    "test": "node --test",
     "dev": "node --watch server/index.js & vite web",
     "build": "vite build web",
     "postinstall": "vite build web --logLevel warn"

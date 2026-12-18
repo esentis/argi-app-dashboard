@@ -1,3 +1,6 @@
+/* the brand's own display font, built from the argi logo (brand/font-pilot); one upright weight, no italic */
+@font-face { font-family: Argi; src: url('./assets/argi-display.woff2') format('woff2'); font-display: swap; }
+
 :root {
   color-scheme: light;
   --accent: #2a6fdb;
@@ -19,6 +22,7 @@
   --critical-text: #b42324;
   --warning: #fbb315;
   --radius: 12px;
+  --display: Argi, system-ui, -apple-system, sans-serif;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 14px;
   line-height: 1.45;
@@ -55,8 +59,9 @@ button { font: inherit; color: inherit; }
 .topbar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; margin-right: auto; }
 .brand img { width: 32px; height: 32px; border-radius: 8px; object-fit: cover; }
-.brand-mark { width: 32px; height: 32px; border-radius: 8px; background: var(--accent); display: grid; place-items: center; }
-.brand h1 { font-size: 18px; font-weight: 650; margin: 0; letter-spacing: -0.01em; }
+.brand .wordmark { display: flex; color: var(--ink); }
+.brand .wordmark svg { height: 34px; width: auto; }
+.brand h1 { font-family: var(--display); font-weight: 400; font-size: 18px; margin: 0; }
 .nav { display: flex; gap: 4px; }
 .nav a { text-decoration: none; padding: 6px 12px; border-radius: 8px; color: var(--ink-2); font-weight: 500; }
 .nav a:hover { background: var(--surface-2); color: var(--ink); }
@@ -78,7 +83,7 @@ button { font: inherit; color: inherit; }
 
 /* Cards and tiles */
 .card { background: var(--surface); border-radius: var(--radius); box-shadow: 0 0 0 1px var(--border); padding: 18px 20px; }
-.card h2 { font-size: 15px; font-weight: 600; margin: 0; }
+.card h2 { font-family: var(--display); font-weight: 400; font-size: 19px; letter-spacing: 0.01em; text-transform: uppercase; margin: 0; }
 .card .sub { color: var(--ink-2); font-size: 13px; margin: 2px 0 0; }
 .card-head { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 12px; }
 .card-head .legend { margin-top: 3px; }
@@ -86,10 +91,11 @@ button { font: inherit; color: inherit; }
 .grid { display: grid; gap: 16px; }
 .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 16px; }
 .two { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 16px; }
-@media (max-width: 900px) { .tiles { grid-template-columns: repeat(2, 1fr); } .two { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .two { grid-template-columns: minmax(0, 1fr); } } /* minmax(0, …): a column must not grow to its content (a chart canvas, a wide table) */
 
-.tile .label { color: var(--ink-2); font-size: 13px; }
-.tile .value { font-size: 28px; font-weight: 650; letter-spacing: -0.02em; margin-top: 4px; }
+.tile { container-type: inline-size; box-shadow: none; border: 2px solid var(--ink); border-radius: 8px; }
+.tile .label { color: var(--ink); font-size: 12.5px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; } /* one line, so every tile's number starts at the same height */
+.tile .value { font-family: var(--display); font-weight: 400; font-size: min(52px, 25cqi); line-height: 1.05; letter-spacing: 0; margin: 2px 0 6px; font-variant-numeric: tabular-nums; }
 .tile .foot { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); margin-top: 4px; min-height: 20px; flex-wrap: wrap; }
 .split { display: inline-flex; align-items: center; gap: 4px; }
 .delta { font-weight: 600; }
@@ -154,21 +160,22 @@ tbody tr.link:hover td { background: var(--surface-2); }
 .back { display: inline-flex; gap: 6px; align-items: center; color: var(--ink-2); text-decoration: none; margin-bottom: 12px; }
 .back:hover { color: var(--ink); }
 .detail-head { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; flex-wrap: wrap; }
-.detail-head h2 { font-size: 22px; margin: 0; letter-spacing: -0.01em; }
+.detail-head h2 { font-family: var(--display); font-weight: 400; font-size: 22px; margin: 0; }
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font-size: 13.5px; }
 .facts dt { color: var(--ink-2); }
 .facts dd { margin: 0; }
 
 /* Forms and setup */
-.form { display: grid; gap: 14px; max-width: 560px; }
-.field { display: grid; gap: 5px; }
+.form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; max-width: 560px; }
+.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
 .field > span { font-weight: 550; font-size: 13.5px; }
 .field small { color: var(--ink-2); font-size: 12.5px; }
 .field input[type="text"], .field input[type="url"], .field input[type="number"], .field select, .input {
   font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--axis); border-radius: 8px; padding: 8px 10px; width: 100%;
 }
 .field input:focus, .field select:focus, .input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
-.field input[type="color"] { width: 44px; height: 36px; border: 1px solid var(--axis); border-radius: 8px; padding: 2px; background: var(--surface); }
+.field .row { white-space: normal; gap: 10px; } /* a hint beside a control wraps on narrow screens */
+.field input[type="color"] { flex-shrink: 0; width: 44px; height: 36px; border: 1px solid var(--axis); border-radius: 8px; padding: 2px; background: var(--surface); }
 .file { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .file input { display: none; }
 .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
@@ -187,7 +194,7 @@ details.help a { color: var(--accent); }
 .steps span.on { background: var(--accent); color: #fff; }
 .steps span.done { color: var(--ink); }
 .welcome { max-width: 720px; margin: 24px auto 0; }
-.welcome h2 { font-size: 24px; letter-spacing: -0.02em; margin: 0 0 6px; }
+.welcome h2 { font-family: var(--display); font-weight: 400; font-size: 24px; margin: 0 0 6px; }
 .welcome .lead { color: var(--ink-2); margin: 0 0 18px; font-size: 15px; }
 .app-pick td { vertical-align: middle; }
 .app-pick input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); }
@@ -216,7 +223,7 @@ details.help a { color: var(--accent); }
 
 /* Tappable overview tiles and the breakdown page */
 a.tile-link { display: block; text-decoration: none; color: inherit; transition: box-shadow .15s, transform .15s; }
-a.tile-link:hover { box-shadow: 0 0 0 1px var(--axis), 0 2px 8px rgba(0, 0, 0, .06); }
+a.tile-link:hover { box-shadow: 0 3px 0 var(--ink); transform: translateY(-1px); }
 a.tile-link:active { transform: scale(.99); }
 a.tile-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .tile .label { display: flex; align-items: center; gap: 6px; }
@@ -226,7 +233,7 @@ a.tile-link:hover .chev { transform: translateX(2px); color: var(--ink); }
 .crumbs a { color: var(--ink-2); }
 .crumbs a:hover { color: var(--ink); }
 .page-head { margin-bottom: 16px; }
-.page-title { font-size: 22px !important; letter-spacing: -0.02em; }
+.page-title { font-family: var(--display); font-weight: 400 !important; font-size: 30px !important; letter-spacing: 0.01em; text-transform: uppercase; }
 .extra { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; font-size: 13.5px; }
 .extra .label { font-size: 13px; }
 tfoot td { border-top: 1px solid var(--axis); }
@@ -235,3 +242,18 @@ tfoot td { border-top: 1px solid var(--axis); }
 /* Same colours as the chart series, so an icon also keys its bars. */
 .store-icon.apple { color: var(--series-apple); }
 .store-icon.google { color: var(--series-google); }
+
+/* Hero tile: filled with the App Store colour, dark ink on top (≥ 5:1 in both themes). */
+.tile.hero { background: var(--series-apple); border-color: var(--series-apple); color: #0b1016; }
+.tile.hero .label, .tile.hero .foot, .tile.hero .chev, .tile.hero .foot .muted { color: #0b1016; }
+.tile.hero .foot { opacity: .8; }
+.tile .sub { font-size: 13px; color: var(--ink-2); }
+
+/* Platform split: one bar, each store's share with its count inside. */
+.split-bar { display: flex; height: 52px; border-radius: 8px; overflow: hidden; gap: 2px; background: var(--surface); }
+.split-bar > div { display: flex; align-items: center; padding: 0 16px; min-width: fit-content; color: #0b1016; font-weight: 650; font-size: 13.5px; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
+.split-bar > div:last-child { justify-content: flex-end; }
+.tile.hero .store-icon, .tile.hero .delta { color: #0b1016; }
+.extras-row { display: flex; flex-wrap: wrap; gap: 8px 32px; }
+.extras-row .extra { gap: 12px; }
+@media (max-width: 520px) { .tile { padding: 14px 14px; } }

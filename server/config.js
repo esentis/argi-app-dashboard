@@ -20,6 +20,16 @@ const DEFAULTS = {
 
 const resolvePath = (p) => (p ? path.resolve(ROOT, p) : p);
 
+/** Writes a file only this user can read, also when it already existed with wider access. */
+export function writePrivate(file, contents) {
+  fs.writeFileSync(file, contents, { mode: 0o600 });
+  try {
+    fs.chmodSync(file, 0o600);
+  } catch {
+    // drives without permissions (exFAT, some network shares) refuse; nothing more to do there
+  }
+}
+
 /** The file as written, without defaults. {} when there is none yet. */
 export function readRawConfig() {
   return fs.existsSync(CONFIG_FILE) ? JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')) : {};
@@ -33,7 +43,7 @@ export function saveConfig(changes) {
     else raw[k] = v;
   }
   fs.mkdirSync(path.dirname(CONFIG_FILE), { recursive: true });
-  fs.writeFileSync(CONFIG_FILE, `${JSON.stringify(raw, null, 2)}\n`);
+  writePrivate(CONFIG_FILE, `${JSON.stringify(raw, null, 2)}\n`); // may hold the password
   return raw;
 }
 
@@ -41,9 +51,18 @@ export function saveConfig(changes) {
 export function saveCredential(name, contents) {
   fs.mkdirSync(CREDENTIALS_DIR, { recursive: true });
   const file = path.join(CREDENTIALS_DIR, path.basename(name));
-  fs.writeFileSync(file, contents, { mode: 0o600 });
+  writePrivate(file, contents);
   const rel = path.relative(ROOT, file);
   return rel.startsWith('..') ? file : rel;
+}
+
+/** Deletes a key file, but only one this dashboard keeps in its credentials folder. */
+export function removeCredential(file, keep) {
+  if (!file) return;
+  const full = path.resolve(ROOT, file);
+  // `keep` is the file still in use; config.json may spell the same file differently (./x, other case).
+  if (keep && full.toLowerCase() === path.resolve(ROOT, keep).toLowerCase()) return;
+  if (path.dirname(full) === CREDENTIALS_DIR) fs.rmSync(full, { force: true });
 }
 
 export function loadConfig() {
@@ -60,6 +79,7 @@ export function loadConfig() {
   if (process.env.HOST) cfg.server.host = process.env.HOST;
   if (process.env.DASHBOARD_PASSWORD) cfg.server.password = process.env.DASHBOARD_PASSWORD;
   if (process.env.PUBLIC_URL) cfg.server.publicUrl = process.env.PUBLIC_URL;
+  if (cfg.server.publicUrl) cfg.server.publicUrl = String(cfg.server.publicUrl).replace(/\/+$/, ''); // "https://x/" would give "//oauth/…"
 
   if (cfg.apple?.issuerId) {
     cfg.apple = {

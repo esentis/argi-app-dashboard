@@ -2,18 +2,21 @@
 // tested before it is saved, and errors come back as plain sentences.
 import fs from 'node:fs';
 import { AppleClient } from './apple.js';
-import { readRawConfig, saveConfig, saveCredential, slug } from './config.js';
+import { readRawConfig, removeCredential, saveConfig, saveCredential, slug } from './config.js';
 import { GoogleClient } from './google.js';
 import { runSync } from './sync.js';
 import { daysAgo } from './util.js';
 
 class UserError extends Error {}
 
-const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+export const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+
+// A proxy on this machine makes every visitor look local, so forwarded requests don't count.
+const isLocal = (req) => LOOPBACK.has(req.socket.remoteAddress) && !req.headers['x-forwarded-for'] && !req.headers.forwarded;
 
 /** Only the local machine may change settings, unless a password protects the dashboard. */
 export function canEdit(ctx, req) {
-  return Boolean(ctx.cfg.server.password) || LOOPBACK.has(req.socket.remoteAddress) || process.env.SETUP_OPEN === '1';
+  return Boolean(ctx.cfg.server.password) || isLocal(req) || process.env.SETUP_OPEN === '1';
 }
 
 async function readBody(req) {
@@ -24,14 +27,34 @@ async function readBody(req) {
     if (size > 1_000_000) throw new UserError('Request too large');
     chunks.push(c);
   }
-  return chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {};
+  if (!chunks.length) return {};
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    throw new UserError('The request was not valid JSON.');
+  }
 }
 
 export function setupState(ctx, req) {
   const { cfg, db } = ctx;
   const raw = readRawConfig();
+  const edit = canEdit(ctx, req);
+  // Read-only visitors learn that a store is connected, not the account identifiers or file paths.
+  if (!edit) {
+    return {
+      canEdit: false,
+      firstRun: false,
+      brand: cfg.brand,
+      currency: cfg.currency,
+      apple: raw.apple ? {} : null,
+      google: raw.google ? { connected: Boolean(ctx.getGoogle()) } : null,
+      apps: cfg.apps,
+      problems: ctx.problems.map(() => 'A store connection needs fixing on the computer running the dashboard.'),
+      hasData: true,
+    };
+  }
   return {
-    canEdit: canEdit(ctx, req),
+    canEdit: edit,
     firstRun: !raw.apple && !raw.google && !(raw.apps || []).length,
     brand: cfg.brand,
     currency: cfg.currency,
@@ -99,6 +122,7 @@ async function saveApple(ctx, body) {
       : 'The key works, but Apple had no sales reports for that vendor number. Copy it from Payments and Financial Reports (top left, "Vendor #").');
   }
   const privateKeyFile = saveCredential(`AuthKey_${keyId}.p8`, `${privateKey}\n`);
+  removeCredential(old?.privateKeyFile, privateKeyFile); // a replaced key is not left lying around
   saveConfig({ apple: { ...(old || {}), issuerId, keyId, vendorNumber, privateKeyFile } });
   ctx.reload();
   return { apps: apps.length };
@@ -108,7 +132,7 @@ async function saveGoogle(ctx, body) {
   const mode = body.mode === 'serviceAccount' ? 'serviceAccount' : 'oauth';
   const old = readRawConfig().google || {};
   const reportsBucket = String(body.reportsBucket || '').trim().replace(/^gs:\/\//, '').split('/')[0];
-  if (reportsBucket && !/^pubsite_prod_/.test(reportsBucket)) {
+  if (reportsBucket && !/^pubsite_prod_[\w.-]+$/.test(reportsBucket)) {
     throw new UserError('The reports bucket starts with pubsite_prod_. Copy it from Play Console > Download reports.');
   }
   const feeRate = body.feeRate === undefined ? old.feeRate ?? 0.15 : Number(body.feeRate);
@@ -132,9 +156,9 @@ async function saveGoogle(ctx, body) {
           ? 'That is a service account key. Choose "Service account" instead, or upload the OAuth client file.'
           : "That isn't an OAuth client file. Download it from Google Auth Platform > Clients.");
       }
-      next.oauthClientFile = saveCredential('google-oauth-client.json', JSON.stringify(json, null, 2));
-      const prevId = readJson(ctx.cfg.google?.oauthClientFile || '')?.installed?.client_id;
-      if (prevId !== c.client_id) ctx.db.set('google.refreshToken', null);
+      const prev = readJson(ctx.cfg.google?.oauthClientFile || ''); // read before the file below replaces it
+      next.oauthClientFile = saveCredential('google-oauth-client.json', JSON.stringify(json));
+      if ((prev?.installed || prev?.web)?.client_id !== c.client_id) ctx.db.set('google.refreshToken', null);
     } else if (old.oauthClientFile && !old.serviceAccountKeyFile) {
       next.oauthClientFile = old.oauthClientFile;
     } else {
@@ -151,7 +175,7 @@ async function saveGoogle(ctx, body) {
       } catch (e) {
         throw new UserError(`Google rejected the service account: ${e.message}`);
       }
-      next.serviceAccountKeyFile = saveCredential('google-service-account.json', JSON.stringify(json, null, 2));
+      next.serviceAccountKeyFile = saveCredential('google-service-account.json', JSON.stringify(json));
     } else if (old.serviceAccountKeyFile) {
       next.serviceAccountKeyFile = old.serviceAccountKeyFile;
     } else {
@@ -159,6 +183,7 @@ async function saveGoogle(ctx, body) {
     }
     ctx.db.set('google.refreshToken', null);
   }
+  removeCredential(mode === 'oauth' ? old.serviceAccountKeyFile : old.oauthClientFile, next.oauthClientFile || next.serviceAccountKeyFile); // the other way of signing in is no longer used
   saveConfig({ google: next });
   ctx.reload();
   return { ok: true };
@@ -184,41 +209,80 @@ async function discover(ctx) {
       errors.push(`Google Play: ${e.message}`);
     }
   }
-  const norm = (s) => s.toLowerCase().split(/[:–-]/)[0].replace(/[^a-z0-9]/g, '');
-  const used = new Set();
-  const rows = apple.map((a) => {
-    const match = google.find((p) => !used.has(p.packageName) && p.packageName === a.bundleId)
-      || google.find((p) => !used.has(p.packageName) && norm(p.displayName) === norm(a.name));
-    if (match) used.add(match.packageName);
-    return { name: a.name.split(':')[0].trim(), appleId: a.id, appleName: a.name, androidPackage: match?.packageName || null };
-  });
-  for (const p of google) {
-    if (!used.has(p.packageName)) rows.push({ name: p.displayName.split(':')[0].trim(), appleId: null, androidPackage: p.packageName });
-  }
-  const current = new Map(ctx.cfg.apps.map((a) => [a.appleId || a.androidPackage, a]));
   return {
     errors,
     google: google.map((p) => ({ packageName: p.packageName, displayName: p.displayName })),
-    apps: rows.map((r) => {
-      const cur = current.get(r.appleId) || current.get(r.androidPackage);
-      return { ...r, name: cur?.name || r.name, selected: ctx.cfg.apps.length ? Boolean(cur) : true };
-    }),
+    apps: pairApps(ctx.cfg.apps, apple, google),
   };
 }
 
-function saveApps(ctx, body) {
-  const ids = new Set();
-  const apps = (body.apps || []).filter((a) => a.appleId || a.androidPackage).map((a) => {
-    const name = String(a.name || a.androidPackage || a.appleId).trim().slice(0, 60);
-    let id = slug(name) || 'app';
-    for (let n = 2; ids.has(id); n++) id = `${slug(name)}-${n}`;
-    ids.add(id);
-    return {
-      id, name,
-      ...(a.appleId ? { appleId: String(a.appleId) } : {}),
-      ...(a.androidPackage ? { androidPackage: String(a.androidPackage).trim() } : {}),
-    };
+/**
+ * Rows for the Apps form. Saved apps come first and keep their saved store links whatever the
+ * stores answer right now (a failed or empty list must never unlink anything); only a missing
+ * side is suggested. Store apps not in config follow, iOS and Android versions paired up.
+ */
+export function pairApps(saved, apple, google) {
+  const norm = (s) => s.toLowerCase().split(/[:–-]/)[0].replace(/[^\p{L}\p{N}]/gu, ''); // letters of any alphabet
+  const usedApple = new Set(saved.map((a) => a.appleId).filter(Boolean));
+  const usedPkg = new Set(saved.map((a) => a.androidPackage).filter(Boolean));
+  const appleById = new Map(apple.map((a) => [a.id, a]));
+  const matchFor = (a) => {
+    const m = google.find((p) => !usedPkg.has(p.packageName) && p.packageName === a.bundleId)
+      || google.find((p) => !usedPkg.has(p.packageName) && norm(a.name) && norm(p.displayName) === norm(a.name));
+    if (m) usedPkg.add(m.packageName);
+    return m?.packageName || null;
+  };
+  const rows = saved.map((s) => {
+    const a = appleById.get(s.appleId);
+    return { name: s.name, appleId: s.appleId || null, appleName: a?.name, androidPackage: s.androidPackage || (a ? matchFor(a) : null), selected: true };
   });
+  for (const a of apple) {
+    if (!usedApple.has(a.id)) rows.push({ name: a.name.split(':')[0].trim(), appleId: a.id, appleName: a.name, androidPackage: matchFor(a), selected: !saved.length });
+  }
+  for (const p of google) {
+    if (!usedPkg.has(p.packageName)) rows.push({ name: p.displayName.split(':')[0].trim(), appleId: null, androidPackage: p.packageName, selected: !saved.length });
+  }
+  return rows;
+}
+
+/** Turns the Apps form into config entries. An app keeps the id it has: its stored reviews and numbers are filed under it. */
+export function buildApps(list, current = []) {
+  if (!Array.isArray(list)) throw new UserError('No apps were sent.');
+  if (list.length > 500) throw new UserError('That is more apps than one dashboard handles (500).');
+  const known = new Map(current.flatMap((a) => [[a.appleId, a.id], [a.androidPackage, a.id]]).filter(([k]) => k));
+  const taken = new Set(current.map((a) => a.id)); // a new app must not take one of these: it would inherit that app's stored rows
+  const ids = new Set();
+  const seen = new Map();
+  return list.filter((a) => a && (a.appleId || a.androidPackage)).map((a) => {
+    const name = String(a.name || a.androidPackage || a.appleId).trim().slice(0, 60);
+    // Both ids end up inside store API addresses, so they must look like ids.
+    if (a.appleId && !/^\d+$/.test(String(a.appleId))) throw new UserError(`"${name}": the App Store ID is all digits.`);
+    if (a.androidPackage && !/^[a-z]\w*(\.[a-z]\w*)+$/i.test(String(a.androidPackage).trim())) {
+      throw new UserError(`"${name}": the package name looks like com.example.mygame.`);
+    }
+    const appleId = a.appleId ? String(a.appleId) : '';
+    const androidPackage = a.androidPackage ? String(a.androidPackage).trim() : '';
+    // One store app in two rows would make the rows fight over one id, and one app's history.
+    for (const key of [appleId, androidPackage].filter(Boolean)) {
+      if (seen.has(key)) throw new UserError(`"${seen.get(key)}" and "${name}" are both linked to ${key}. Keep it on one of them.`);
+      seen.set(key, name);
+    }
+    const fresh = slug(name) || 'app';
+    let id = known.get(appleId) || known.get(androidPackage);
+    if (!id || ids.has(id)) {
+      id = fresh;
+      for (let n = 2; ids.has(id) || taken.has(id); n++) id = `${fresh}-${n}`;
+    }
+    ids.add(id);
+    return { id, name, ...(appleId ? { appleId } : {}), ...(androidPackage ? { androidPackage } : {}) };
+  });
+}
+
+/** Removes what was stored for a store an app is no longer linked to (or is linked to under another id). */
+function saveApps(ctx, body) {
+  // Nothing stored is deleted here, whatever is unlinked or removed: the read side (queries.js)
+  // only shows rows of store links that are in the settings.
+  const apps = buildApps(body.apps, ctx.cfg.apps);
   saveConfig({ apps });
   ctx.reload();
   runSync(ctx, { full: true }).catch((e) => console.error(e));
@@ -227,8 +291,9 @@ function saveApps(ctx, body) {
 
 function saveGeneral(ctx, body) {
   const name = String(body.name || '').trim().slice(0, 60) || 'App Dashboard';
-  const accentColor = /^#[0-9a-f]{6}$/i.test(body.accentColor || '') ? body.accentColor : '#2a6fdb';
-  const logoUrl = /^https?:\/\//.test(body.logoUrl || '') ? body.logoUrl : '';
+  const accent = String(body.accentColor || ''); // the text that was checked is the text that is stored
+  const accentColor = /^#[0-9a-f]{6}$/i.test(accent) ? accent : '#2a6fdb';
+  const logoUrl = /^https?:\/\/\S+$/.test(body.logoUrl || '') ? String(body.logoUrl).slice(0, 500) : '';
   const currency = String(body.currency || 'EUR').trim().toUpperCase();
   if (!/^[A-Z]{3}$/.test(currency)) throw new UserError('Currency is a 3-letter code like EUR or USD.');
   const old = readRawConfig();
@@ -247,8 +312,13 @@ export async function handleSetup(ctx, req, res, p, json) {
     }
     if (p === '/api/setup/discover') return json(res, 200, await discover(ctx)), true;
     if (req.method === 'DELETE') {
-      if (p === '/api/setup/apple') saveConfig({ apple: null });
-      else if (p === '/api/setup/google') {
+      const raw = readRawConfig();
+      if (p === '/api/setup/apple') {
+        removeCredential(raw.apple?.privateKeyFile);
+        saveConfig({ apple: null });
+      } else if (p === '/api/setup/google') {
+        removeCredential(raw.google?.oauthClientFile);
+        removeCredential(raw.google?.serviceAccountKeyFile);
         saveConfig({ google: null });
         ctx.db.set('google.refreshToken', null);
       } else return json(res, 404, { error: 'not found' }), true;
@@ -256,6 +326,7 @@ export async function handleSetup(ctx, req, res, p, json) {
       return json(res, 200, { ok: true }), true;
     }
     if (req.method !== 'POST') return json(res, 405, { error: 'method not allowed' }), true;
+    if (!/^application\/json/i.test(req.headers['content-type'] || '')) return json(res, 415, { error: 'send JSON' }), true;
     const body = await readBody(req);
     const handlers = { '/api/setup/general': saveGeneral, '/api/setup/apple': saveApple, '/api/setup/google': saveGoogle, '/api/setup/apps': saveApps };
     const fn = handlers[p];
@@ -263,6 +334,8 @@ export async function handleSetup(ctx, req, res, p, json) {
     return json(res, 200, await fn(ctx, body)), true;
   } catch (e) {
     if (!(e instanceof UserError)) console.error(e);
-    return json(res, e instanceof UserError ? 400 : 500, { error: e.message }), true;
+    return e instanceof UserError
+      ? (json(res, 400, { error: e.message }), true)
+      : (json(res, 500, { error: 'Something went wrong. The server log has the details.' }), true);
   }
 }

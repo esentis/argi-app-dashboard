@@ -36,7 +36,8 @@ export class AppleClient {
   }
 
   async request(path, { accept = 'application/json', allow404 = false } = {}) {
-    const url = path.startsWith('http') ? path : API + path;
+    const url = new URL(path, API);
+    if (url.origin !== API) throw new Error('Apple sent a link to another site; not followed'); // the key is only ever sent to Apple
     for (let attempt = 0; ; attempt++) {
       const res = await fetch(url, { headers: { Authorization: `Bearer ${this.jwt()}`, Accept: accept } });
       if (res.status === 429 && attempt < 3) {

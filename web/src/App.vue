@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
 import { api, setTheme, state } from './lib.js';
+import wordmark from './assets/argi-wordmark.svg?raw';
 import AppDetail from './views/AppDetail.vue';
 import Breakdown from './views/Breakdown.vue';
 import { StoreIcon } from './components/Bits.js';
@@ -86,9 +87,7 @@ const ago = (iso) => {
       <header class="topbar">
         <a class="brand" href="#/">
           <img v-if="state.config.brand.logoUrl" :src="state.config.brand.logoUrl" alt="" />
-          <span v-else class="brand-mark" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 18 18"><rect x="2" y="9" width="3.5" height="7" rx="1.2" fill="#fff"/><rect x="7.25" y="5" width="3.5" height="11" rx="1.2" fill="#fff"/><rect x="12.5" y="2" width="3.5" height="14" rx="1.2" fill="#fff"/></svg>
-          </span>
+          <span v-else class="wordmark" v-html="wordmark"></span>
           <h1>{{ state.config.brand.name }}</h1>
         </a>
         <nav class="nav" v-if="page.name !== 'welcome'">

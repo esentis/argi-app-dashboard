@@ -57,12 +57,12 @@ const trackLabel = (t) => ({ live: 'Live', next: 'Next version', production: 'Pr
 
     <div class="grid tiles">
       <div class="card tile" v-for="s in app.stores" :key="'dl' + s">
-        <div class="label row"><StoreIcon :store="s" decorative />{{ STORES[s].label }} downloads</div>
+        <div class="label row"><StoreIcon :store="s" />Downloads</div>
         <div class="value">{{ fmtNum(total('downloads', s)) }}</div>
         <div class="foot">{{ fmtMoney(total('revenue', s)) }} revenue</div>
       </div>
       <div class="card tile" v-for="s in app.stores" :key="'r' + s">
-        <div class="label row"><StoreIcon :store="s" decorative />{{ STORES[s].label }} rating</div>
+        <div class="label row"><StoreIcon :store="s" />Rating</div>
         <div class="value">{{ fmtRating(app.ratings[s]?.average) }}</div>
         <div class="foot">all-time average</div>
       </div>

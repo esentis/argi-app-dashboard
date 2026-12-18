@@ -23,7 +23,8 @@ setTheme();
 systemDark.addEventListener('change', () => setTheme());
 
 export async function api(path, opts) {
-  const res = await fetch(path, opts);
+  // Every change says it is JSON: that is how the server tells this page from a form on another site.
+  const res = await fetch(path, opts?.method ? { ...opts, headers: { 'Content-Type': 'application/json', ...opts.headers } } : opts);
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `${res.status} ${res.statusText}`);
   return res.json();
 }

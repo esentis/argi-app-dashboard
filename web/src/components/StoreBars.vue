@@ -14,6 +14,7 @@ const props = defineProps({
   format: { type: Function, required: true },
   title: { type: String, required: true }, // e.g. "Downloads" → "Downloads per week"
   sub: String,
+  cumulative: Boolean, // one neutral series: running total of all stores
   loading: Boolean,
 });
 
@@ -46,6 +47,25 @@ const buckets = computed(() => {
   return out;
 });
 const total = (s, b) => b.idx.reduce((sum, i) => sum + (props.series[s]?.[i] || 0), 0);
+const heading = computed(() => (props.cumulative ? 'Running total' : `${props.title} per ${unit.value}`));
+
+// Numbers on top of the bars, as long as there are few enough to read (like a printed report).
+const valueLabels = {
+  id: 'valueLabels',
+  afterDatasetsDraw(c) {
+    if (c.data.labels.length > 16) return;
+    const { ctx } = c;
+    ctx.save();
+    ctx.font = `600 ${c.data.datasets.length > 1 ? 12 : 13}px system-ui, -apple-system, sans-serif`;
+    ctx.fillStyle = cssVar('--ink');
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    c.data.datasets.forEach((d, di) => c.getDatasetMeta(di).data.forEach((bar, i) => {
+      if (d.data[i]) ctx.fillText(props.format(d.data[i]), bar.x, bar.y - 4);
+    }));
+    ctx.restore();
+  },
+};
 const bucketLabel = (b, long) => (unit.value === 'month'
   ? fmtDate(b.start, { month: long ? 'long' : 'short', ...(long ? { year: 'numeric' } : {}) })
   : unit.value === 'week' && long ? `${fmtDate(b.start)} – ${fmtDate(b.end)}`
@@ -57,22 +77,36 @@ function build() {
   const stores = active.value;
   const bs = buckets.value;
 
+  const labelled = bs.length <= 16; // numbers sit on the bars, so the y-axis can go
   chart = new Chart(canvas.value, {
     type: 'bar',
     data: {
       labels: bs.map((b) => b.start),
-      datasets: stores.map((s) => ({
-        label: STORES[s].label,
-        data: bs.map((b) => total(s, b)),
-        backgroundColor: cssVar(`--series-${s}`),
-        hoverBackgroundColor: cssVar(`--series-${s}`),
-        maxBarThickness: 22,
-        barPercentage: 0.82, // small gap between the two stores' bars
-        categoryPercentage: 0.72, // wider gap between days/weeks
-        borderRadius: { topLeft: 4, topRight: 4, bottomLeft: 0, bottomRight: 0 },
-        borderSkipped: 'start',
-      })),
+      datasets: props.cumulative
+        ? [{
+          label: 'Running total',
+          data: bs.map((_, bi) => bs.slice(0, bi + 1).reduce((sum, b) => sum + stores.reduce((x, s) => x + total(s, b), 0), 0)),
+          backgroundColor: cssVar('--ink-2'),
+          hoverBackgroundColor: cssVar('--ink'),
+          maxBarThickness: 56,
+          barPercentage: 0.9,
+          categoryPercentage: 0.8,
+          borderRadius: { topLeft: 4, topRight: 4, bottomLeft: 0, bottomRight: 0 },
+          borderSkipped: 'start',
+        }]
+        : stores.map((s) => ({
+          label: STORES[s].label,
+          data: bs.map((b) => total(s, b)),
+          backgroundColor: cssVar(`--series-${s}`),
+          hoverBackgroundColor: cssVar(`--series-${s}`),
+          maxBarThickness: 28,
+          barPercentage: 0.82, // small gap between the two stores' bars
+          categoryPercentage: 0.72, // wider gap between days/weeks
+          borderRadius: { topLeft: 4, topRight: 4, bottomLeft: 0, bottomRight: 0 },
+          borderSkipped: 'start',
+        })),
     },
+    plugins: [valueLabels],
     options: {
       responsive: true,
       maintainAspectRatio: false,
@@ -81,10 +115,12 @@ function build() {
       scales: {
         x: {
           grid: { display: false },
-          border: { color: cssVar('--axis') },
-          ticks: { color: cssVar('--ink-2'), maxRotation: 0, autoSkipPadding: 16, callback: (_, i) => bucketLabel(bs[i]) },
+          border: { color: cssVar(labelled ? '--ink' : '--axis'), width: labelled ? 1.5 : 1 },
+          ticks: { color: cssVar(labelled ? '--ink' : '--ink-2'), font: { weight: labelled ? '600' : '400' }, maxRotation: 0, autoSkipPadding: 16, callback: (_, i) => bucketLabel(bs[i]).toUpperCase() },
         },
         y: {
+          display: !labelled,
+          grace: labelled ? '14%' : 0, // headroom for the numbers on the tallest bar
           beginAtZero: true,
           grid: { color: cssVar('--grid'), lineWidth: 1 },
           border: { display: false },
@@ -125,16 +161,16 @@ onBeforeUnmount(() => chart?.destroy());
 <template>
   <div>
     <div class="card-head">
-      <div><h2>{{ title }} per {{ unit }}</h2><p v-if="sub" class="sub">{{ sub }}</p></div>
-      <div class="legend" v-if="active.length > 1">
+      <div><h2>{{ heading }}</h2><p v-if="sub" class="sub">{{ sub }}</p></div>
+      <div class="legend" v-if="active.length > 1 && !cumulative">
         <span v-for="s in active" :key="s"><StoreIcon :store="s" decorative />{{ STORES[s].label }}</span>
       </div>
     </div>
     <div class="chart-box" :class="{ loading }">
-      <canvas ref="canvas" role="img" :aria-label="`${title} per ${unit} by store, ${dates[0]} to ${dates.at(-1)}`"></canvas>
+      <canvas ref="canvas" role="img" :aria-label="`${heading} by store, ${dates[0]} to ${dates.at(-1)}`"></canvas>
       <div v-if="!hasData" class="empty" style="position:absolute;inset:0;display:grid;place-items:center">No data in this period yet</div>
     </div>
-    <div style="margin-top: 8px">
+    <div v-if="!cumulative" style="margin-top: 8px">
       <button class="toggle-table" @click="showTable = !showTable">{{ showTable ? 'Hide table' : 'Show as table' }}</button>
     </div>
     <div v-if="showTable" class="table-wrap" style="max-height: 260px; overflow-y: auto; margin-top: 8px">

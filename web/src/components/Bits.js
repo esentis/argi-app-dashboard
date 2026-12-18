@@ -16,7 +16,7 @@ export const Delta = (props) => {
 Delta.props = ['cur', 'prev', 'upIsGood'];
 
 export const Stars = (props) => {
-  const n = Math.round(props.n || 0);
+  const n = Math.min(5, Math.max(0, Math.round(props.n || 0))); // a rating outside 0-5 must not break the page
   return h('span', { class: 'stars', 'aria-label': `${n} out of 5 stars` }, [
     '★'.repeat(n), h('span', { class: 'off' }, '★'.repeat(5 - n)),
   ]);

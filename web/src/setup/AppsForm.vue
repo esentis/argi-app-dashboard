@@ -21,14 +21,10 @@ onMounted(async () => {
     rows.value = d.apps;
     googleApps.value = d.google;
     errors.value = d.errors;
-    // Keep apps already in config that discovery didn't return (e.g. Google not signed in yet).
-    for (const a of setup.data.apps) {
-      if (!rows.value.some((r) => (a.appleId && r.appleId === a.appleId) || (a.androidPackage && r.androidPackage === a.androidPackage))) {
-        rows.value.push({ ...a, selected: true });
-      }
-    }
   } catch (e) {
     errors.value = [e.message];
+    // Show the saved apps anyway: a save from an empty list would replace them all.
+    rows.value = setup.data.apps.map((a) => ({ ...a, selected: true }));
   } finally {
     loading.value = false;
   }

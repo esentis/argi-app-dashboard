@@ -41,6 +41,7 @@ async function save() {
 }
 
 async function remove() {
+  if (!confirm('Disconnect the App Store? The stored key file is deleted. To reconnect you need the .p8 file again, and Apple lets you download it only once.')) return;
   await api('/api/setup/apple', { method: 'DELETE' });
   await loadSetup();
   emit('saved');

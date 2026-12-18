@@ -3,7 +3,9 @@ services:
     build: .
     ports:
       # Only this computer can open it. To open it to other machines, remove "127.0.0.1:"
-      # and SETUP_OPEN below, and set DASHBOARD_PASSWORD.
+      # and SETUP_OPEN below, set DASHBOARD_PASSWORD, and put an HTTPS proxy in front with
+      # TRUSTED_PROXY set. Without the proxy, Docker can show every visitor under one address,
+      # and ten wrong passwords from anyone then lock everybody out for 15 minutes.
       - "127.0.0.1:4310:4310"
     volumes:
       - ./data:/app/data
@@ -11,4 +13,9 @@ services:
       - DASHBOARD_PASSWORD=${DASHBOARD_PASSWORD:-}
       # Docker's network hides that requests come from this computer; allow the setup screens.
       - SETUP_OPEN=1
+      # With an HTTPS proxy in front, set this to the proxy's address as seen from the container
+      # (the lockout line in `docker compose logs` names it), so wrong-password limits are per visitor.
+      - TRUSTED_PROXY=${TRUSTED_PROXY:-}
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped

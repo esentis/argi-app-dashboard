@@ -49,6 +49,27 @@ const sumRows = computed(() => {
     .map((r) => ({ ...r, share: r.total / total }))
     .sort((x, y) => y.total - x.total || x.app.name.localeCompare(y.app.name));
 });
+// Headline numbers in the order of a printed report: total, latest day, per day, App Store share.
+const head = computed(() => {
+  if (!data.value) return null;
+  const m = metricKey.value;
+  const series = data.value.series[m];
+  const total = sumStores(t.value.current[m]);
+  const dayTotal = (i) => stores.value.reduce((x, s) => x + (series[s]?.[i] || 0), 0);
+  // Store reports arrive a day or two late, so "latest" is the newest day that has any data.
+  let last = data.value.dates.length - 1;
+  while (last > 0 && !dayTotal(last)) last--;
+  const perDay = total / data.value.range.days;
+  const share = (s) => (total ? t.value.current[m][s] / total : 0);
+  return {
+    total,
+    latest: { date: data.value.dates[last], value: dayTotal(last), by: stores.value.map((s) => [s, series[s]?.[last] || 0]), any: dayTotal(last) > 0 },
+    perDay: m === 'downloads' ? (perDay < 10 ? perDay.toFixed(1) : fmtNum(Math.round(perDay))) : fmtMoney(perDay),
+    split: stores.value.map((s) => ({ s, value: t.value.current[m][s] || 0, pct: Math.round(share(s) * 100) })),
+  };
+});
+const range = computed(() => data.value && `${fmtDate(data.value.range.start)} – ${fmtDate(data.value.range.end)}`);
+
 const extras = computed(() => {
   if (!t.value) return [];
   const c = t.value.current;
@@ -92,26 +113,60 @@ const appName = (id) => data.value?.apps.find((a) => a.id === id)?.name || id;
     <!-- Downloads / revenue -->
     <template v-if="metricKey === 'downloads' || metricKey === 'revenue'">
       <div class="grid tiles">
-        <div class="card tile">
-          <div class="label">Total</div>
-          <div class="value">{{ fmt(sumStores(t.current[metricKey])) }}</div>
-          <div class="foot"><Delta :cur="sumStores(t.current[metricKey])" :prev="sumStores(t.previous[metricKey])" /> <span>vs {{ fmt(sumStores(t.previous[metricKey])) }} before</span></div>
-        </div>
-        <div v-for="s in stores" :key="s" class="card tile">
-          <div class="label row"><StoreIcon :store="s" decorative />{{ STORES[s].label }}</div>
-          <div class="value">{{ fmt(t.current[metricKey][s]) }}</div>
-          <div class="foot"><Delta :cur="t.current[metricKey][s]" :prev="t.previous[metricKey][s]" /> <span>vs {{ fmt(t.previous[metricKey][s]) }} before</span></div>
+        <div class="card tile hero">
+          <div class="label">{{ meta.title }}</div>
+          <div class="value">{{ fmt(head.total) }}</div>
+          <div class="foot"><Delta :cur="head.total" :prev="sumStores(t.previous[metricKey])" /><span>{{ range }}</span></div>
         </div>
         <div class="card tile">
-          <div v-for="x in extras" :key="x.label" class="extra">
-            <span class="label">{{ x.label }}<span v-if="x.note" class="muted"> · {{ x.note }}</span></span>
-            <strong>{{ x.value }}</strong>
+          <div class="label">{{ head.latest.any ? `On ${fmtDate(head.latest.date)}` : 'Latest day' }}</div>
+          <div class="value">{{ head.latest.any ? fmt(head.latest.value) : '–' }}</div>
+          <div class="foot">
+            <template v-if="head.latest.any">
+              <span v-for="[s, v] in head.latest.by" :key="s" class="split"><StoreIcon :store="s" />{{ fmt(v) }}</span>
+              <span>latest day with data</span>
+            </template>
+            <span v-else>No data in this period yet</span>
+          </div>
+        </div>
+        <div class="card tile">
+          <div class="label">Per day</div>
+          <div class="value">{{ head.perDay }}</div>
+          <div class="foot">Average of the last {{ data.range.days }} days</div>
+        </div>
+        <div v-if="head.split.length > 1" class="card tile">
+          <div class="label row"><StoreIcon :store="head.split[0].s" decorative />On {{ STORES[head.split[0].s].label }}</div>
+          <div class="value">{{ head.total ? `${head.split[0].pct}%` : '–' }}</div>
+          <div class="foot"><span v-for="x in head.split" :key="x.s" class="split"><StoreIcon :store="x.s" />{{ fmt(x.value) }}</span></div>
+        </div>
+        <div v-else class="card tile">
+          <div class="label">Before</div>
+          <div class="value">{{ fmt(sumStores(t.previous[metricKey])) }}</div>
+          <div class="foot">The {{ data.range.days }} days before this period</div>
+        </div>
+      </div>
+
+      <div v-if="head.split.length > 1 && head.total" class="card" style="margin-bottom: 16px">
+        <div class="card-head"><div><h2>Platform split</h2></div></div>
+        <div class="split-bar" role="img" :aria-label="head.split.map((x) => `${STORES[x.s].label} ${fmt(x.value)}, ${x.pct}%`).join('; ')">
+          <div v-for="x in head.split.filter((x) => x.value)" :key="x.s" :style="{ flex: `${x.value} 1 0`, background: `var(--series-${x.s})` }">
+            {{ STORES[x.s].label }} {{ fmt(x.value) }} · {{ x.pct }}%
           </div>
         </div>
       </div>
 
       <div class="card" style="margin-bottom: 16px">
         <StoreBars :title="meta.title" sub="All apps, split by store" :dates="data.dates" :series="data.series[metricKey]" :stores="stores" :format="fmt" :loading="loading" />
+      </div>
+      <div class="card" style="margin-bottom: 16px">
+        <StoreBars cumulative :title="meta.title" sub="All stores added up, from the first day of the period" :dates="data.dates" :series="data.series[metricKey]" :stores="stores" :format="fmt" :loading="loading" />
+      </div>
+
+      <div class="card extras-row" style="margin-bottom: 16px">
+        <div v-for="x in extras" :key="x.label" class="extra">
+          <span class="label">{{ x.label }}<span v-if="x.note" class="muted"> · {{ x.note }}</span></span>
+          <strong>{{ x.value }}</strong>
+        </div>
       </div>
 
       <div class="card">
