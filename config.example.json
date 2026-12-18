@@ -1,0 +1,28 @@
+{
+  "brand": {
+    "name": "My Apps",
+    "accentColor": "#2a6fdb",
+    "logoUrl": ""
+  },
+  "currency": "EUR",
+  "server": { "host": "127.0.0.1", "port": 4310, "password": "" },
+  "sync": { "dailyAt": "09:00", "backfillDays": 120 },
+  "apple": {
+    "issuerId": "00000000-0000-0000-0000-000000000000",
+    "keyId": "ABCDE12345",
+    "privateKeyFile": "credentials/AuthKey_ABCDE12345.p8",
+    "vendorNumber": "12345678",
+    "ratingCountries": ["us", "gb", "de", "fr", "it", "es", "nl", "ca", "au"]
+  },
+  "google": {
+    "oauthClientFile": "credentials/google-oauth-client.json",
+    "serviceAccountKeyFile": "",
+    "reportsBucket": "pubsite_prod_0000000000000000000",
+    "feeRate": 0.15
+  },
+  "apps": [
+    { "id": "my-game", "name": "My Game", "appleId": "1234567890", "androidPackage": "com.example.mygame" },
+    { "id": "ios-only", "name": "iOS-only App", "appleId": "1234567891" },
+    { "id": "android-only", "name": "Android-only App", "androidPackage": "com.example.androidonly" }
+  ]
+}

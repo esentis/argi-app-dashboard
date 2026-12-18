@@ -1,0 +1,67 @@
+// Loads config.json (or the file in $CONFIG_FILE) and fills in defaults.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const CONFIG_FILE = path.resolve(ROOT, process.env.CONFIG_FILE || 'config.json');
+
+const DEFAULTS = {
+  brand: { name: 'App Dashboard', logoUrl: '', accentColor: '#2a6fdb' },
+  currency: 'EUR',
+  server: { host: '127.0.0.1', port: 4310, password: '' },
+  sync: { dailyAt: '09:00', backfillDays: 120, onStart: true },
+  apple: null,
+  google: null,
+  apps: [],
+};
+
+const resolvePath = (p) => (p ? path.resolve(ROOT, p) : p);
+
+export function loadConfig() {
+  if (!fs.existsSync(CONFIG_FILE)) {
+    throw new Error(`No config found at ${CONFIG_FILE}. Run "npm run setup" or copy config.example.json to config.json.`);
+  }
+  const raw = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
+  const cfg = {
+    ...DEFAULTS,
+    ...raw,
+    brand: { ...DEFAULTS.brand, ...raw.brand },
+    server: { ...DEFAULTS.server, ...raw.server },
+    sync: { ...DEFAULTS.sync, ...raw.sync },
+  };
+  // Environment overrides, handy for Docker and hosting.
+  if (process.env.PORT) cfg.server.port = Number(process.env.PORT);
+  if (process.env.HOST) cfg.server.host = process.env.HOST;
+  if (process.env.DASHBOARD_PASSWORD) cfg.server.password = process.env.DASHBOARD_PASSWORD;
+
+  if (cfg.apple?.issuerId) {
+    cfg.apple = {
+      ratingCountries: ['us', 'gb', 'de', 'fr', 'it', 'es', 'gr', 'nl', 'ca', 'au'],
+      ...cfg.apple,
+      privateKeyFile: resolvePath(cfg.apple.privateKeyFile),
+    };
+  } else cfg.apple = null;
+
+  if (cfg.google?.reportsBucket || cfg.google?.oauthClientFile || cfg.google?.serviceAccountKeyFile) {
+    cfg.google = {
+      feeRate: 0.15,
+      ...cfg.google,
+      oauthClientFile: resolvePath(cfg.google.oauthClientFile),
+      serviceAccountKeyFile: resolvePath(cfg.google.serviceAccountKeyFile),
+    };
+  } else cfg.google = null;
+
+  cfg.apps = (cfg.apps || []).map((a, i) => ({
+    id: a.id || slug(a.name) || `app-${i + 1}`,
+    name: a.name,
+    appleId: a.appleId ? String(a.appleId) : null,
+    androidPackage: a.androidPackage || null,
+  }));
+  cfg.dataDir = path.resolve(ROOT, process.env.DATA_DIR || 'data');
+  return cfg;
+}
+
+export function slug(s = '') {
+  return s.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+}

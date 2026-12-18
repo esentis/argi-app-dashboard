@@ -1,0 +1,9 @@
+node_modules/
+web/dist/
+data/
+config.json
+credentials/*
+!credentials/README.md
+.env
+.DS_Store
+._*

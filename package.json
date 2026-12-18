@@ -1,0 +1,27 @@
+{
+  "name": "app-dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Self-hosted dashboard for App Store and Google Play stats: downloads, revenue, ratings, reviews, crashes and releases.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "setup": "node scripts/setup.js",
+    "start": "node server/index.js",
+    "sync": "node scripts/sync.js",
+    "dev": "node --watch server/index.js & vite web",
+    "build": "vite build web",
+    "postinstall": "node -e \"require('fs').existsSync('web/dist')||console.log('\\nNext: npm run setup, then npm run build && npm start\\n')\""
+  },
+  "dependencies": {
+    "fflate": "^0.8.2"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.0",
+    "chart.js": "^4.5.0",
+    "vite": "^7.0.0",
+    "vue": "^3.5.0"
+  }
+}

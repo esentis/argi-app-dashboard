@@ -1,0 +1,13 @@
+services:
+  dashboard:
+    build: .
+    ports:
+      - "4310:4310"
+    volumes:
+      - ./config.json:/app/config.json:ro
+      - ./credentials:/app/credentials:ro
+      - ./data:/app/data
+    environment:
+      # Set a password whenever the dashboard is reachable from other machines.
+      - DASHBOARD_PASSWORD=${DASHBOARD_PASSWORD:-}
+    restart: unless-stopped
