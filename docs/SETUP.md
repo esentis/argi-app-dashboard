@@ -91,3 +91,9 @@ Set these in the first setup screen or under **Settings**, or edit `config.json`
 ```
 
 The accent colour is used for buttons and highlights. The chart colours stay fixed (blue = App Store, orange = Google Play) because they're picked to stay readable for colour-blind people and in dark mode.
+
+---
+
+## Opening it from your other computers
+
+Once setup is done on the computer that runs the dashboard, you can open it from your other computers over [Tailscale](https://tailscale.com), free and with nothing open to the internet. The steps are in the README under [Opening it from your other computers](../README.md#opening-it-from-your-other-computers).

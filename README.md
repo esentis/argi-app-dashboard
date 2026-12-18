@@ -103,6 +103,29 @@ Things to know:
 - **Small apps get no crash data.** Google only publishes Android vitals once an app has enough daily users.
 - **Exchange rates** come from the ECB via [frankfurter.dev](https://frankfurter.dev). [open.er-api.com](https://open.er-api.com) covers currencies the ECB doesn't publish.
 
+## Opening it from your other computers
+
+The simplest way, with nothing to buy and nothing open to the internet, is [Tailscale](https://tailscale.com) (free for personal use). It links your own devices in a private network, so only they can reach the dashboard.
+
+1. Do the setup on the computer that runs the dashboard first, including **Sign in with Google**: Google sends you back to `127.0.0.1`, so that step only works there.
+2. Install Tailscale on that computer and on every computer you want to open the dashboard from, and sign in with the same account on all of them.
+3. Find the dashboard computer's Tailscale address: it starts with `100.` and is shown in the Tailscale app, or run `tailscale ip -4`.
+4. Restart the dashboard with a password of 12 or more characters, listening on all addresses:
+   ```bash
+   DASHBOARD_PASSWORD='a long password' HOST=0.0.0.0 npm start
+   ```
+   Or set `server.password` and `server.host` in `config.json`. **With Docker**: in `docker-compose.yml` change `"127.0.0.1:4310:4310"` to `"4310:4310"`, delete the `SETUP_OPEN=1` line, then run `DASHBOARD_PASSWORD='a long password' docker compose up -d`.
+5. On your other computer open `http://100.x.y.z:4310` (the address from step 3) and enter the password. Any username works.
+
+Notes:
+
+- The dashboard computer has to stay on and awake for you to reach it, and to keep syncing.
+- Use the `100.` address, not the Tailscale device name, until the password is set: without one the dashboard refuses names it doesn't know.
+- Plain `http://` is fine here because Tailscale encrypts the traffic between your devices. With `0.0.0.0` the dashboard also answers on your home network, where it isn't encrypted. To answer on Tailscale only, put the `100.` address in place of `0.0.0.0` (in Docker: `"100.x.y.z:4310:4310"`), and make sure Tailscale is running before the dashboard starts.
+- Don't use `tailscale serve` or `tailscale funnel` in front of it: they forward requests from the same computer, which hasn't been tested with the dashboard's protections.
+
+To share it with people who won't install anything, host it behind HTTPS instead, as below.
+
 ## Running it on a server
 
 1. Set a password of 12 or more characters: `server.password` in config or `DASHBOARD_PASSWORD` in the environment. It is the only lock: everyone who has it can read everything and change every setting.
