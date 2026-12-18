@@ -125,7 +125,7 @@ describe('no password, local only', () => {
 
   test('never leaves the built site folder', async () => {
     const r = await call(port, '/..%2f..%2fpackage.json');
-    assert.doesNotMatch(r.text, /"app-dashboard"/);
+    assert.doesNotMatch(r.text, /"argi-app-dashboard"/);
     assert.doesNotMatch((await call(port, '/._index.html')).text, /Mac OS X/, 'macOS sidecar files are not served');
   });
 });

@@ -57,8 +57,8 @@ You can connect only one of the stores if you like.
 ## Quick start
 
 ```bash
-git clone https://github.com/esentis/app-dashboard.git
-cd app-dashboard
+git clone https://github.com/esentis/argi-app-dashboard.git
+cd argi-app-dashboard
 npm install       # also builds the web page
 npm start         # then open http://127.0.0.1:4310
 ```
