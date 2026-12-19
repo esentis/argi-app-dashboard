@@ -35,8 +35,14 @@ async function save() {
 }
 
 async function remove() {
-  if (!confirm('Disconnect Google Play? The stored key file and sign-in are deleted.')) return;
-  await api('/api/setup/google', { method: 'DELETE' });
+  // Sign-in mode only signs out: the client file and bucket stay, so one "Sign in with Google" brings it back.
+  if (cur.value.mode === 'oauth') {
+    if (!confirm('Sign out of Google Play? Your client file and reports bucket are kept.')) return;
+    await post('/api/google/disconnect', {});
+  } else {
+    if (!confirm('Disconnect Google Play? The stored key file is deleted.')) return;
+    await api('/api/setup/google', { method: 'DELETE' });
+  }
   await loadSetup();
   emit('saved');
 }
@@ -99,7 +105,7 @@ async function remove() {
       <a v-if="!saved && needsSignIn" class="btn" :href="signInUrl">Sign in with Google</a>
       <span v-if="cur?.connected" class="ok-text connected">✓ {{ cur.mode === 'oauth' ? 'Signed in' : `Connected as ${cur.account}` }}</span>
       <slot />
-      <button v-if="cur" type="button" class="toggle-table" @click="remove">Disconnect Google Play</button>
+      <button v-if="cur && (cur.mode !== 'oauth' || cur.connected)" type="button" class="toggle-table" @click="remove">{{ cur.mode === 'oauth' ? 'Sign out of Google' : 'Disconnect Google Play' }}</button>
     </div>
   </form>
 </template>
